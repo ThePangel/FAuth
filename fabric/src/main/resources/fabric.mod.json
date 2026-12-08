@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "fauth",
+	"version": "${version}",
+	"name": "FAuth",
+	"description": "FAuth or Friend Auth is server side Minecraft mod to secure a server for you and your friends.",
+	"authors": [
+		"ThePangel"
+	],
+	"contact": {
+		"homepage": "https://github.com/ThePangel/FAuth",
+		"sources": "https://github.com/ThePangel/FAuth"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/fauth/icon.png",
+	"environment": "server",
+	"entrypoints": {
+		"main": [
+			"thepangel.fauth.FAuth"
+		]
+	},
+	"mixins": [
+		"fauth.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
