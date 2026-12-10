@@ -21,6 +21,11 @@ loom {
             sourceSet sourceSets.main
         }
     }
+    runs {
+        server {
+            property "fabric.log.level", "debug"
+        }
+    }
 }
 dependencies {
     // To change the versions see the gradle.properties file
