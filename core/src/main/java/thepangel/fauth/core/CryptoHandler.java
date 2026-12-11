@@ -1,0 +1,27 @@
+package thepangel.fauth.core;
+
+import de.mkammerer.argon2.Argon2;
+import de.mkammerer.argon2.Argon2Factory;
+
+public class CryptoHandler {
+    public static String hashPassword(String password_input) {
+        Argon2 argon2 = Argon2Factory.create();
+        char[] password = password_input.toCharArray();
+
+        try {
+            return argon2.hash(3, 65536, 1, password);
+        } finally {
+            argon2.wipeArray(password);
+        }
+    }
+
+    public static boolean checkPassword(String password_input, String hash) {
+        Argon2 argon2 = Argon2Factory.create();
+        char[] password = password_input.toCharArray();
+        try {
+            return argon2.verify(hash, password);
+        } finally {
+            argon2.wipeArray(password);
+        }
+    }
+}
