@@ -27,14 +27,13 @@ public class DatabaseHandler {
     CREATE TABLE IF NOT EXISTS player_ips (
         uuid       TEXT NOT NULL REFERENCES players(uuid) ON DELETE CASCADE,
         ip         TEXT NOT NULL,
-        first_seen INTEGER NOT NULL,
+        last_seen INTEGER NOT NULL,
         PRIMARY KEY (uuid, ip)
     )
     """
     };
 
-    public static class UserData
-    {
+    public static class UserData {
         public String name;
         public String password_hash;
         public LoginType.ClientType type;
@@ -53,7 +52,7 @@ public class DatabaseHandler {
         }
     }
 
-    public static void registerDb(UUID uuid,String name, String kind, String passwordHash) throws SQLException {
+    public static void registerDb(UUID uuid, String name, String kind, String passwordHash) throws SQLException {
         String sql = """
                 INSERT INTO players (uuid, kind, name, password_hash, created_at)
                 VALUES (?, ?, ?, ?, ?)
@@ -68,6 +67,7 @@ public class DatabaseHandler {
         stmt.setLong(5, Instant.now().getEpochSecond());
         stmt.executeUpdate();
     }
+
     public static UserData checkDb(UUID uuid) throws SQLException {
         String sql = "SELECT kind, name, password_hash FROM players WHERE uuid = ?";
 
@@ -81,7 +81,7 @@ public class DatabaseHandler {
                     String password = rs.getString("password_hash");
 
                     UserData userData = new UserData();
-                    userData.name  = name;
+                    userData.name = name;
                     userData.password_hash = password;
                     userData.type = LoginType.ClientType.valueOf(type);
 
@@ -92,4 +92,55 @@ public class DatabaseHandler {
         }
         return null;
     }
+
+    public static void registerIpDb(UUID uuid, String ip) throws SQLException {
+        String sql = """
+                INSERT INTO player_ips (uuid, ip, last_seen)
+                VALUES (?, ?, ?)
+                """;
+        PreparedStatement stmt = connection.prepareStatement(sql);
+        stmt.setString(1, uuid.toString());
+        stmt.setString(2, ip);
+        stmt.setLong(3, Instant.now().getEpochSecond());
+        stmt.executeUpdate();
+    }
+
+    public static boolean checkIpDb(UUID uuid, String ip) throws SQLException {
+        String sql = "SELECT ip, last_seen FROM player_ips WHERE uuid = ?";
+
+
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setString(1, uuid.toString());
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    String db_ip = rs.getString("ip");
+                    long first_seen = rs.getLong("last_seen");
+
+                    if (Instant.now().getEpochSecond() >= first_seen + 60L * 60 * 24 * 30) {
+                        String deleteSql = "DELETE FROM player_ips WHERE ip = ? AND uuid = ?";
+                        try (PreparedStatement deleteStmt = connection.prepareStatement(deleteSql)) {
+                            deleteStmt.setString(1, db_ip);
+                            deleteStmt.setString(2, uuid.toString());
+                            deleteStmt.executeUpdate();
+                        }
+                    } else if (ip.equals(db_ip)) {
+                        String updateIpSql = "UPDATE player_ips SET last_seen = ? WHERE ip = ? AND uuid = ?";
+                        try (PreparedStatement updateIpStmt = connection.prepareStatement(updateIpSql)) {
+                            updateIpStmt.setLong(1, Instant.now().getEpochSecond());
+                            updateIpStmt.setString(2, db_ip);
+                            updateIpStmt.setString(3, uuid.toString());
+                            updateIpStmt.executeUpdate();
+                        }
+                        return true;
+                    }
+
+
+                }
+            }
+        }
+
+        return false;
+    }
+
 }

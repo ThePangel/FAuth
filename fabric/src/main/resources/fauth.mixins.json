@@ -5,7 +5,8 @@
   "mixins": [
     "ClientTypeMixin",
     "clientVerificationAccessor",
-    "HandleClick"
+    "HandleClick",
+    "serverConnectionAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
