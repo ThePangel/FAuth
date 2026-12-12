@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.protocol.login.ClientboundHelloPacket;
 import net.minecraft.network.protocol.login.ServerboundHelloPacket;
@@ -36,14 +37,7 @@ public class ClientTypeMixin {
     @Unique
     private static final Logger FAUTH$LOGGER = LogUtils.getLogger();
 
-    @Inject(
-            method = "handleKey",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Ljava/lang/Thread;start()V"
-            ),
-            cancellable = true
-    )
+    @Inject(method = "handleKey", at = @At(value = "INVOKE", target = "Ljava/lang/Thread;start()V"), cancellable = true)
     // Skip Mojang Server verification for cracked players, but server stays in online mode for encryption purposes
     private void fauth$createUser(ServerboundKeyPacket packet, CallbackInfo ci) {
         if (fauth$isCracked) {
@@ -67,12 +61,8 @@ public class ClientTypeMixin {
     }
 
     // Disable auth on cracked clients
-    @WrapOperation(
-            method = "handleHello",
-            at = @At(value = "NEW",
-                    target = "net/minecraft/network/protocol/login/ClientboundHelloPacket"))
-    private ClientboundHelloPacket fauth$flag(String serverId, byte[] publicKey, byte[] challenge,
-                                              boolean shouldAuthenticate, Operation<ClientboundHelloPacket> original) {
+    @WrapOperation(method = "handleHello", at = @At(value = "NEW", target = "net/minecraft/network/protocol/login/ClientboundHelloPacket"))
+    private ClientboundHelloPacket fauth$flag(String serverId, byte[] publicKey, byte[] challenge, boolean shouldAuthenticate, Operation<ClientboundHelloPacket> original) {
         return original.call(serverId, publicKey, challenge, !fauth$isCracked);
     }
 
@@ -80,16 +70,18 @@ public class ClientTypeMixin {
     // Floodgate runs this method directly instead of handleHello
     @Inject(at = @At("HEAD"), method = "startClientVerification")
     private void fauth$floodgateCheck(GameProfile profile, CallbackInfo ci) {
-        FAUTH$LOGGER.info("FAuth Type is test");
-        FloodgateApi floodgate = FloodgateApi.getInstance();
+        if (FabricLoader.getInstance().isModLoaded("floodgate-modded")) {
+            FloodgateApi floodgate = FloodgateApi.getInstance();
 
-        if (floodgate.isFloodgatePlayer(profile.id())) {
-            fauth$type = LoginType.ClientType.BEDROCK;
-            fauth$isCracked = false;
+            if (floodgate.isFloodgatePlayer(profile.id())) {
+                fauth$type = LoginType.ClientType.BEDROCK;
+                fauth$isCracked = false;
+            }
+            FAUTH$LOGGER.info("FAuth Type is {}", fauth$type);
+            FAUTH$LOGGER.info("UUID is {}", profile.id());
+            FAUTH$LOGGER.info("is cracked {}", fauth$isCracked);
         }
-        FAUTH$LOGGER.info("FAuth Type is {}", fauth$type);
-        FAUTH$LOGGER.info("UUID is {}", profile.id());
-        FAUTH$LOGGER.info("is cracked {}", fauth$isCracked);
+
 
     }
 

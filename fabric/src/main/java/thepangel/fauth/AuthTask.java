@@ -1,5 +1,6 @@
 package thepangel.fauth;
 
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.MinecraftServer;
@@ -10,6 +11,7 @@ import org.jspecify.annotations.NonNull;
 import thepangel.fauth.core.DatabaseHandler;
 import thepangel.fauth.core.LoginType;
 import thepangel.fauth.mixin.serverConnectionAccessor;
+
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.sql.SQLException;
@@ -30,7 +32,6 @@ public final class AuthTask implements ConfigurationTask {
 
     @Override
     public void start(@NonNull Consumer<Packet<?>> connection) {
-        FloodgateApi api = FloodgateApi.getInstance();
         DatabaseHandler.UserData userData;
 
         UUID id = handler.getOwner().id();
@@ -42,7 +43,13 @@ public final class AuthTask implements ConfigurationTask {
         }
 
         if (userData == null) {
-            if ((LoginType.checkUUID(id) == LoginType.ClientType.PREMIUM) || (api.isFloodgatePlayer(id))) {
+            if (FabricLoader.getInstance().isModLoaded("floodgate-modded")) {
+                FloodgateApi api = FloodgateApi.getInstance();
+                if (api.isFloodgatePlayer(id)) {
+                    connection.accept(AuthDialogs.signUpOnlinePacket(server));
+                }
+            }
+            if ((LoginType.checkUUID(id) == LoginType.ClientType.PREMIUM)) {
                 connection.accept(AuthDialogs.signUpOnlinePacket(server));
             } else {
                 connection.accept(AuthDialogs.signUpPacket(server));

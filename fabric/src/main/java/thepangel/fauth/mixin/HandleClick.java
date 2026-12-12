@@ -1,11 +1,13 @@
 package thepangel.fauth.mixin;
 
 import com.mojang.authlib.GameProfile;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import org.geysermc.floodgate.api.FloodgateApi;
@@ -20,7 +22,9 @@ import thepangel.fauth.core.CodeHandler;
 import thepangel.fauth.core.CryptoHandler;
 import thepangel.fauth.core.DatabaseHandler;
 import thepangel.fauth.core.LoginType;
+
 import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.sql.SQLException;
 import java.util.Locale;
 import java.util.Objects;
@@ -38,6 +42,10 @@ public abstract class HandleClick {
     @Final
     protected Connection connection;
 
+    @Shadow
+    @Final
+    protected MinecraftServer server;
+
     @Inject(method = "handleCustomClickAction", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;handleCustomClickAction(Lnet/minecraft/resources/Identifier;Ljava/util/Optional;)V"), cancellable = true)
     private void fauth$click(ServerboundCustomClickActionPacket packet, CallbackInfo ci) throws SQLException {
         if (packet.id().toString().equals("fauth:kick")) {
@@ -45,13 +53,15 @@ public abstract class HandleClick {
             ci.cancel();
         } else {
 
-            UUID id = this.getOwner().id();
+            final UUID id = this.getOwner().id();
 
             if (packet.id().toString().equals("fauth:register")) {
 
                 Tag tag = packet.payload().orElse(null);
 
                 if (!(tag instanceof CompoundTag payload)) {
+                    ci.cancel();
+
                     return;
                 }
 
@@ -62,33 +72,52 @@ public abstract class HandleClick {
                 } catch (NumberFormatException nfe) {
                     this.disconnect(Component.literal("Invalid Code."));
                     ci.cancel();
+                    return;
                 }
+                ci.cancel();
 
+                final String name = this.getOwner().name().toUpperCase(Locale.ROOT);
                 if (CodeHandler.checkCode(Integer.parseUnsignedInt(code))) {
                     if ((Object) this instanceof ServerConfigurationPacketListenerImpl listener) {
-                        FloodgateApi floodgate = FloodgateApi.getInstance();
-
                         String type;
-                        String hashed_password = CryptoHandler.hashPassword(password);
 
-                        if (floodgate.isFloodgatePlayer(id)) {
-                            type = LoginType.ClientType.BEDROCK.toString();
+                        if (FabricLoader.getInstance().isModLoaded("floodgate-modded")) {
+                            FloodgateApi floodgate = FloodgateApi.getInstance();
+
+                            if (floodgate.isFloodgatePlayer(id)) {
+                                type = LoginType.ClientType.BEDROCK.toString();
+                            } else {
+                                type = LoginType.checkUUID(id).toString();
+
+                            }
                         } else {
                             type = LoginType.checkUUID(id).toString();
 
                         }
-
-                        DatabaseHandler.registerDb(id, this.getOwner().name().toUpperCase(Locale.ROOT), type, hashed_password);
-
-                        if (Objects.equals(type, LoginType.ClientType.OFFLINE.toString())) {
-                            if (connection.getRemoteAddress() instanceof InetSocketAddress inet && inet.getAddress() != null) {
-                                DatabaseHandler.registerIpDb(id, inet.getAddress().getHostAddress());
-
+                        CryptoHandler.hashAsync(password).thenAcceptAsync(hashed_password -> {
+                            try {
+                                DatabaseHandler.registerDb(id, name, type, hashed_password);
+                            } catch (SQLException e) {
+                                throw new RuntimeException(e);
                             }
-                        }
 
-                        listener.completeTask(AuthTask.TYPE);
-                        ci.cancel();
+                            if (Objects.equals(type, LoginType.ClientType.OFFLINE.toString())) {
+                                if (connection.getRemoteAddress() instanceof InetSocketAddress inet && inet.getAddress() != null) {
+                                    try {
+                                        DatabaseHandler.registerIpDb(id, inet.getAddress().getHostAddress());
+                                    } catch (SQLException e) {
+                                        throw new RuntimeException(e);
+                                    }
+
+                                }
+                            }
+
+                            listener.completeTask(AuthTask.TYPE);
+                        }, this.server).exceptionally(e -> {
+                            this.server.execute(() -> listener.disconnect(Component.literal("Sign-up failed.")));
+                            return null;
+                        });
+
                     }
                 } else {
                     this.disconnect(Component.literal("Invalid Code."));
@@ -105,16 +134,33 @@ public abstract class HandleClick {
 
                 DatabaseHandler.UserData userdata = DatabaseHandler.checkDb(id);
 
-                assert userdata != null;
-                if (CryptoHandler.checkPassword(password, userdata.password_hash)) {
-                    if ((Object) this instanceof ServerConfigurationPacketListenerImpl listener) {
-                        listener.completeTask(AuthTask.TYPE);
-                        ci.cancel();
-                    }
-                } else {
-                    this.disconnect(Component.literal("Invalid Password."));
-                    ci.cancel();
+                if (userdata == null) {
+
                 }
+                if ((Object) this instanceof ServerConfigurationPacketListenerImpl listener) {
+
+                    CryptoHandler.checkAsync(password, userdata.password_hash).thenAcceptAsync(is_password -> {
+                        if (is_password) {
+                            if (connection.getRemoteAddress() instanceof InetSocketAddress inet && inet.getAddress() != null) {
+                                try {
+                                    DatabaseHandler.registerIpDb(id, inet.getAddress().getHostAddress());
+                                } catch (SQLException e) {
+                                    throw new RuntimeException(e);
+                                }
+
+                            }
+                            listener.completeTask(AuthTask.TYPE);
+
+
+                        } else {
+                            listener.disconnect(Component.literal("Invalid Password."));
+                        }
+                    }, this.server).exceptionally(e -> {
+                        this.server.execute(() -> listener.disconnect(Component.literal("Log-In failed.")));
+                        return null;
+                    });
+                }
+                ci.cancel();
             }
         }
 
