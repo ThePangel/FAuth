@@ -6,6 +6,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
@@ -17,6 +18,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import thepangel.fauth.AuthDialogs;
 import thepangel.fauth.AuthTask;
 import thepangel.fauth.core.CodeHandler;
 import thepangel.fauth.core.CryptoHandler;
@@ -46,6 +48,9 @@ public abstract class HandleClick {
     @Final
     protected MinecraftServer server;
 
+    @Shadow
+    public abstract void send(Packet<?> packet);
+
     @Inject(method = "handleCustomClickAction", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;handleCustomClickAction(Lnet/minecraft/resources/Identifier;Ljava/util/Optional;)V"), cancellable = true)
     private void fauth$click(ServerboundCustomClickActionPacket packet, CallbackInfo ci) throws SQLException {
         if (packet.id().toString().equals("fauth:kick")) {
@@ -70,7 +75,11 @@ public abstract class HandleClick {
                 try {
                     Integer.parseUnsignedInt(code);
                 } catch (NumberFormatException nfe) {
-                    this.disconnect(Component.literal("Invalid Code."));
+                    if (LoginType.isCracked(LoginType.checkUUID(id))) {
+                        this.send(AuthDialogs.signUpPacket(server));
+                    } else {
+                        this.send(AuthDialogs.signUpOnlinePacket(server));
+                    }
                     ci.cancel();
                     return;
                 }

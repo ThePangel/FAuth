@@ -51,8 +51,6 @@ public class ClientTypeMixin {
     private void fauth$classify(final ServerboundHelloPacket packet, CallbackInfo info) {
         fauth$type = LoginType.checkUUID(packet.profileId());
 
-        boolean isCracked = LoginType.isCracked(fauth$type);
-
         FAUTH$LOGGER.info("FAuth: Type is {}", fauth$type);
         FAUTH$LOGGER.info("UUID is {}", packet.profileId());
     }

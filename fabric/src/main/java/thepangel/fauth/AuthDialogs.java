@@ -137,21 +137,21 @@ public class AuthDialogs {
             }
             """;
 
-    static ClientboundShowDialogPacket signUpPacket(MinecraftServer server) {
+    public static ClientboundShowDialogPacket signUpPacket(MinecraftServer server) {
         JsonElement json = JsonParser.parseString(REGISTER_JSON);
         RegistryOps<JsonElement> ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
         Dialog dialog = Dialog.DIRECT_CODEC.parse(ops, json).getOrThrow();
         return new ClientboundShowDialogPacket(Holder.direct(dialog));
     }
 
-    static ClientboundShowDialogPacket signUpOnlinePacket(MinecraftServer server) {
+    public static ClientboundShowDialogPacket signUpOnlinePacket(MinecraftServer server) {
         JsonElement json = JsonParser.parseString(REGISTER_ONLINE_JSON);
         RegistryOps<JsonElement> ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
         Dialog dialog = Dialog.DIRECT_CODEC.parse(ops, json).getOrThrow();
         return new ClientboundShowDialogPacket(Holder.direct(dialog));
     }
 
-    static ClientboundShowDialogPacket logInPacket(MinecraftServer server) {
+    public static ClientboundShowDialogPacket logInPacket(MinecraftServer server) {
         JsonElement json = JsonParser.parseString(LOGIN_JSON);
         RegistryOps<JsonElement> ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
         Dialog dialog = Dialog.DIRECT_CODEC.parse(ops, json).getOrThrow();
