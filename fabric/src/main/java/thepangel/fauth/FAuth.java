@@ -3,6 +3,7 @@ package thepangel.fauth;
 import com.mojang.brigadier.Command;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.Commands;
@@ -12,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import thepangel.fauth.core.CodeHandler;
 import thepangel.fauth.core.ConfigHandler;
 import thepangel.fauth.core.DatabaseHandler;
+import thepangel.fauth.core.DiscordHandler;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -46,9 +48,14 @@ public class FAuth implements ModInitializer {
         CONFIG = ConfigHandler.getConfig(FabricLoader.getInstance().getConfigDir().resolve("fauth"));
         LOGGER.info("FAuth code expiration time is {} minutes", CONFIG.codeExpiry());
         if (CONFIG.discordToken() != null) {
+            DiscordHandler.runBot(CONFIG.discordToken(), CONFIG.codeExpiry());
+            ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+                DiscordHandler.shutdown();
+            });
+            LOGGER.info("FAuth: Logged in to Discord");
 
         } else {
-            LOGGER.info("FAuth Discord bot token not provided");
+            LOGGER.info("FAuth: Discord bot token not provided");
         }
 
         ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {

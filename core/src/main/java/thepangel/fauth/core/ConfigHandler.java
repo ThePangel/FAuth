@@ -12,7 +12,7 @@ public record ConfigHandler(int codeExpiry, String discordToken) {
     private static final String DEFAULTS = """
             # FAuth settings
             # Discord bot token
-            token=
+            discord_token=
             
             # Minutes before an unused code expires
             code-expiry-minutes=2
@@ -29,7 +29,7 @@ public record ConfigHandler(int codeExpiry, String discordToken) {
 
             properties.load(new FileInputStream(dir.toFile()));
             int code_expiry = (Integer.parseInt( properties.getProperty("code-expiry-minutes")) != 0) ?  Integer.parseInt( properties.getProperty("code-expiry-minutes")) : 2;
-            String discord_token = properties.getProperty("discord-token");
+            String discord_token = properties.getProperty("discord_token");
 
 
             return  new ConfigHandler(code_expiry, discord_token);
