@@ -6,11 +6,11 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import thepangel.fauth.core.CodeHandler;
+import thepangel.fauth.core.ConfigHandler;
 import thepangel.fauth.core.DatabaseHandler;
 
 import java.io.IOException;
@@ -24,6 +24,9 @@ public class FAuth implements ModInitializer {
     // It is considered best practice to use your mod id as the logger's name.
     // That way, it's clear which mod wrote info, warnings, and errors.
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+
+    public static ConfigHandler CONFIG;
 
     @Override
     public void onInitialize() {
@@ -40,6 +43,13 @@ public class FAuth implements ModInitializer {
         }
         LOGGER.info("FAuth database has been initialized");
 
+        CONFIG = ConfigHandler.getConfig(FabricLoader.getInstance().getConfigDir().resolve("fauth"));
+        LOGGER.info("FAuth code expiration time is {} minutes", CONFIG.codeExpiry());
+        if (CONFIG.discordToken() != null) {
+
+        } else {
+            LOGGER.info("FAuth Discord bot token not provided");
+        }
 
         ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
             handler.addTask(new AuthTask(server, handler));
@@ -48,8 +58,8 @@ public class FAuth implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(Commands.literal("fauth").then(Commands.literal("code").executes(context -> {
                 context.getSource().getServer().execute(() -> {
-					LOGGER.info("Code : {}", CodeHandler.generateCode());
-				});
+                    LOGGER.info("Code : {}", CodeHandler.generateCode(FAuth.CONFIG.codeExpiry()));
+                });
                 return Command.SINGLE_SUCCESS;
             })));
         });
