@@ -28,8 +28,6 @@ public class ClientTypeMixin {
 
     @Shadow
     private @Nullable String requestedUsername;
-    @Unique
-    private boolean fauth$isCracked;
 
     @Unique
     private LoginType.ClientType fauth$type;
@@ -40,7 +38,7 @@ public class ClientTypeMixin {
     @Inject(method = "handleKey", at = @At(value = "INVOKE", target = "Ljava/lang/Thread;start()V"), cancellable = true)
     // Skip Mojang Server verification for cracked players, but server stays in online mode for encryption purposes
     private void fauth$createUser(ServerboundKeyPacket packet, CallbackInfo ci) {
-        if (fauth$isCracked) {
+        if (LoginType.isCracked(fauth$type)) {
             String name = Objects.requireNonNull(this.requestedUsername, "Player name not initialized");
             ((clientVerificationAccessor) this).fauth$startClientVerification(UUIDUtil.createOfflineProfile("*" + name));
 
@@ -53,17 +51,16 @@ public class ClientTypeMixin {
     private void fauth$classify(final ServerboundHelloPacket packet, CallbackInfo info) {
         fauth$type = LoginType.checkUUID(packet.profileId());
 
-        fauth$isCracked = LoginType.isCracked(fauth$type);
+        boolean isCracked = LoginType.isCracked(fauth$type);
 
-        FAUTH$LOGGER.info("FAuth Type is {}", fauth$type);
+        FAUTH$LOGGER.info("FAuth: Type is {}", fauth$type);
         FAUTH$LOGGER.info("UUID is {}", packet.profileId());
-        FAUTH$LOGGER.info("is cracked {}", fauth$isCracked);
     }
 
     // Disable auth on cracked clients
     @WrapOperation(method = "handleHello", at = @At(value = "NEW", target = "net/minecraft/network/protocol/login/ClientboundHelloPacket"))
     private ClientboundHelloPacket fauth$flag(String serverId, byte[] publicKey, byte[] challenge, boolean shouldAuthenticate, Operation<ClientboundHelloPacket> original) {
-        return original.call(serverId, publicKey, challenge, !fauth$isCracked);
+        return original.call(serverId, publicKey, challenge, !LoginType.isCracked(fauth$type));
     }
 
 
@@ -75,11 +72,10 @@ public class ClientTypeMixin {
 
             if (floodgate.isFloodgatePlayer(profile.id())) {
                 fauth$type = LoginType.ClientType.BEDROCK;
-                fauth$isCracked = false;
+
             }
-            FAUTH$LOGGER.info("FAuth Type is {}", fauth$type);
+            FAUTH$LOGGER.info("FAuth: Type is {}", fauth$type);
             FAUTH$LOGGER.info("UUID is {}", profile.id());
-            FAUTH$LOGGER.info("is cracked {}", fauth$isCracked);
         }
 
 
