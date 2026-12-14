@@ -34,7 +34,7 @@ public class AuthDialogs {
                           "key": "Password",
                           "label": "Password",
                           "label_visible": true,
-                          "max_length": 16
+                          "max_length": 24
                         }
                       ],
                       "can_close_with_escape": false,
@@ -115,7 +115,7 @@ public class AuthDialogs {
                   "key": "Password",
                   "label": "Password",
                   "label_visible": true,
-                  "max_length": 16
+                  "max_length": 24
                 }
               ],
               "can_close_with_escape": false,

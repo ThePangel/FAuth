@@ -98,23 +98,21 @@ public abstract class HandleClick {
 
                 if (!(tag instanceof CompoundTag payload)) {
                     ci.cancel();
-
                     return;
                 }
 
                 String code = payload.getString("Code").orElse("");
 
-                String password = payload.getString("Password").orElse("");
-                if (validatePassword(password)) {
-                    ci.cancel();
-                    return;
-                }
 
                 try {
                     int _ = Integer.parseUnsignedInt(code);
                 } catch (NumberFormatException nfe) {
                     FAuth.codeValue updated = CODE_TRIES.compute(codeKey, (_, current) -> {
-                        if (current == null || current.epoch() > System.currentTimeMillis()) {
+                        if (current == null || current.epoch() < System.currentTimeMillis()) {
+                            if (checkIfCeiling()) {
+                                connection.disconnect(Component.literal("Too many tries, try again later."));
+                                return null;
+                            }
                             return new FAuth.codeValue(1, System.currentTimeMillis());
                         }
                         return new FAuth.codeValue(current.tries() + 1, current.epoch());
@@ -122,14 +120,14 @@ public abstract class HandleClick {
                     if (LoginType.isCracked(LoginType.checkUUID(id))) {
 
 
-                        if (updated.tries() >= FAuth.CONFIG.code_tries()) {
+                        if (updated == null || (updated.tries() >= FAuth.CONFIG.code_tries())) {
                             this.disconnect(Component.literal("Too many tries, try again later."));
                         }
 
                         this.send(AuthDialogs.signUpPacket(server, "Couldn't parse into int"));
                     } else {
 
-                        if (updated.tries() >= FAuth.CONFIG.code_tries()) {
+                        if (updated == null || (updated.tries() >= FAuth.CONFIG.code_tries())) {
                             this.disconnect(Component.literal("Too many tries, try again later."));
                         }
 
@@ -138,8 +136,6 @@ public abstract class HandleClick {
                     ci.cancel();
                     return;
                 }
-                ci.cancel();
-
 
                 if (CodeHandler.checkCode(Integer.parseUnsignedInt(code))) {
                     if ((Object) this instanceof ServerConfigurationPacketListenerImpl listener) {
@@ -157,6 +153,11 @@ public abstract class HandleClick {
                         } else {
                             type = LoginType.checkUUID(id).toString();
 
+                        }
+                        String password = payload.getString("Password").orElse("");
+                        if (validatePassword(password)) {
+                            ci.cancel();
+                            return;
                         }
                         CryptoHandler.hashAsync(password).thenAcceptAsync(hashed_password -> {
                             try {
