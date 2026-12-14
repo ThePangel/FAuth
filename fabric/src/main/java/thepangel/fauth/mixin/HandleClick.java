@@ -28,6 +28,7 @@ import thepangel.fauth.core.DatabaseHandler;
 import thepangel.fauth.core.LoginType;
 
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.Locale;
@@ -58,6 +59,22 @@ public abstract class HandleClick {
     @Unique
     private String ip;
 
+
+    @Unique
+    private boolean validatePassword(String password) {
+        if (password.isEmpty()) {
+            this.send(AuthDialogs.signUpPacket(server, "Password can't be empty"));
+            return true;
+        } else if (password.getBytes(StandardCharsets.UTF_8).length < 8) {
+            this.send(AuthDialogs.signUpPacket(server, "Password too short"));
+            return true;
+        } else if (password.getBytes(StandardCharsets.UTF_8).length > 24) {
+            this.send(AuthDialogs.signUpPacket(server, "Password too long"));
+            return true;
+        }
+        return false;
+    }
+
     @Inject(method = "handleCustomClickAction", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;handleCustomClickAction(Lnet/minecraft/resources/Identifier;Ljava/util/Optional;)V"), cancellable = true)
     private void fauth$click(ServerboundCustomClickActionPacket packet, CallbackInfo ci) throws SQLException {
         if (connection.getRemoteAddress() instanceof InetSocketAddress inet && inet.getAddress() != null) {
@@ -86,9 +103,15 @@ public abstract class HandleClick {
                 }
 
                 String code = payload.getString("Code").orElse("");
+
                 String password = payload.getString("Password").orElse("");
+                if (validatePassword(password)) {
+                    ci.cancel();
+                    return;
+                }
+
                 try {
-                    Integer.parseUnsignedInt(code);
+                    int _ = Integer.parseUnsignedInt(code);
                 } catch (NumberFormatException nfe) {
                     FAuth.codeValue updated = CODE_TRIES.compute(codeKey, (_, current) -> {
                         if (current == null || current.epoch() > System.currentTimeMillis()) {
@@ -151,7 +174,7 @@ public abstract class HandleClick {
                             }
 
                             listener.completeTask(AuthTask.TYPE);
-                        }, this.server).exceptionally(e -> {
+                        }, this.server).exceptionally(_ -> {
                             this.server.execute(() -> listener.disconnect(Component.literal("Sign-up failed.")));
                             return null;
                         });
@@ -184,10 +207,15 @@ public abstract class HandleClick {
                 Tag tag = packet.payload().orElse(null);
 
                 if (!(tag instanceof CompoundTag payload)) {
+                    ci.cancel();
                     return;
                 }
 
                 String password = payload.getString("Password").orElse("");
+                if (validatePassword(password)) {
+                    ci.cancel();
+                    return;
+                }
 
                 DatabaseHandler.UserData userdata = DatabaseHandler.checkDb(id);
 
@@ -205,7 +233,7 @@ public abstract class HandleClick {
                         } else {
                             listener.disconnect(Component.literal("Invalid Password."));
                         }
-                    }, this.server).exceptionally(e -> {
+                    }, this.server).exceptionally(_ -> {
                         this.server.execute(() -> listener.disconnect(Component.literal("Log-In failed.")));
                         return null;
                     });
@@ -215,4 +243,5 @@ public abstract class HandleClick {
         }
 
     }
+
 }
