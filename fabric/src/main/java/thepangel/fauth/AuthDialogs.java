@@ -2,6 +2,7 @@ package thepangel.fauth;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.common.ClientboundShowDialogPacket;
@@ -14,10 +15,11 @@ public class AuthDialogs {
                     {
                       "type": "minecraft:multi_action",
                       "title": "Register",
-                      "body": {
-                        "type": "minecraft:plain_message",
-                        "contents": "Please enter a code and set a password"
-                      },
+                      "body": [
+                        %ERROR%
+                        {"type": "minecraft:plain_message",
+                        "contents": "Please enter a code and set a password"}
+                      ],
                       "inputs": [
                         {
                           "type": "minecraft:text",
@@ -61,10 +63,11 @@ public class AuthDialogs {
             {
               "type": "minecraft:multi_action",
               "title": "Register",
-              "body": {
-                "type": "minecraft:plain_message",
-                "contents": "Please enter a code and set a password"
-              },
+              "body": [
+                %ERROR%
+                {"type": "minecraft:plain_message",
+                "contents": "Please enter a code"}
+              ],
               "inputs": [
                 {
                   "type": "minecraft:text",
@@ -101,10 +104,11 @@ public class AuthDialogs {
             {
               "type": "minecraft:multi_action",
               "title": "Log In",
-              "body": {
-                "type": "minecraft:plain_message",
-                "contents": "Enter password to Log In"
-              },
+              "body": [
+                %ERROR%
+                {"type": "minecraft:plain_message",
+                "contents": "Enter password to Log In"}
+              ],
               "inputs": [
                 {
                   "type": "minecraft:text",
@@ -137,22 +141,34 @@ public class AuthDialogs {
             }
             """;
 
-    public static ClientboundShowDialogPacket signUpPacket(MinecraftServer server) {
-        JsonElement json = JsonParser.parseString(REGISTER_JSON);
+    public static ClientboundShowDialogPacket signUpPacket(MinecraftServer server, String error) {
+        String errorBlock = error == null ? "" : """
+                { "type": "minecraft:plain_message",
+                  "contents": { "text": %s, "color": "red" } },
+                """.formatted(new JsonPrimitive(error));
+        JsonElement json = JsonParser.parseString(REGISTER_JSON.replace("%ERROR%", errorBlock));
         RegistryOps<JsonElement> ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
         Dialog dialog = Dialog.DIRECT_CODEC.parse(ops, json).getOrThrow();
         return new ClientboundShowDialogPacket(Holder.direct(dialog));
     }
 
-    public static ClientboundShowDialogPacket signUpOnlinePacket(MinecraftServer server) {
-        JsonElement json = JsonParser.parseString(REGISTER_ONLINE_JSON);
+    public static ClientboundShowDialogPacket signUpOnlinePacket(MinecraftServer server, String error) {
+        String errorBlock = error == null ? "" : """
+                { "type": "minecraft:plain_message",
+                  "contents": { "text": %s, "color": "red" } },
+                """.formatted(new JsonPrimitive(error));
+        JsonElement json = JsonParser.parseString(REGISTER_ONLINE_JSON.replace("%ERROR%", errorBlock));
         RegistryOps<JsonElement> ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
         Dialog dialog = Dialog.DIRECT_CODEC.parse(ops, json).getOrThrow();
         return new ClientboundShowDialogPacket(Holder.direct(dialog));
     }
 
-    public static ClientboundShowDialogPacket logInPacket(MinecraftServer server) {
-        JsonElement json = JsonParser.parseString(LOGIN_JSON);
+    public static ClientboundShowDialogPacket logInPacket(MinecraftServer server, String error) {
+        String errorBlock = error == null ? "" : """
+                { "type": "minecraft:plain_message",
+                  "contents": { "text": %s, "color": "red" } },
+                """.formatted(new JsonPrimitive(error));
+        JsonElement json = JsonParser.parseString(LOGIN_JSON.replace("%ERROR%", errorBlock));
         RegistryOps<JsonElement> ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
         Dialog dialog = Dialog.DIRECT_CODEC.parse(ops, json).getOrThrow();
         return new ClientboundShowDialogPacket(Holder.direct(dialog));

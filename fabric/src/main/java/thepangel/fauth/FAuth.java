@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.Commands;
@@ -18,6 +19,8 @@ import thepangel.fauth.core.DiscordHandler;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.time.Duration;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class FAuth implements ModInitializer {
     public static final String MOD_ID = "fauth";
@@ -27,8 +30,29 @@ public class FAuth implements ModInitializer {
     // That way, it's clear which mod wrote info, warnings, and errors.
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
+    public static boolean checkIfCeiling() {
+        if (CODE_TRIES.size() >= MAX_ENTRIES) {
+            for(var entry : CODE_TRIES.entrySet()) {
+                if (entry.getValue().epoch() < System.currentTimeMillis()) {
+                    CODE_TRIES.remove(entry.getKey());
+                }
+            }
+            return CODE_TRIES.size() >= MAX_ENTRIES;
+
+        }
+        return false;
+    }
+
+    public record codeKey(String ip, String name) {}
+    public record codeValue(Integer tries, Long epoch) {}
+
+    final public static int MAX_ENTRIES = 10_000;
+    public static final ConcurrentHashMap<codeKey, codeValue> CODE_TRIES = new ConcurrentHashMap<>();
+
+    private int tick_count;
 
     public static ConfigHandler CONFIG;
+
 
     @Override
     public void onInitialize() {
@@ -43,16 +67,36 @@ public class FAuth implements ModInitializer {
         } catch (IOException | SQLException e) {
             throw new IllegalStateException("FAuth could not open its database", e);
         }
-        LOGGER.info("FAuth database has been initialized");
+        LOGGER.info("FAuth: Database has been initialized");
 
         CONFIG = ConfigHandler.getConfig(FabricLoader.getInstance().getConfigDir().resolve("fauth"));
-        LOGGER.info("FAuth code expiration time is {} minutes", CONFIG.codeExpiry());
-        if (CONFIG.discordToken() != null) {
-            DiscordHandler.runBot(CONFIG.discordToken(), CONFIG.codeExpiry());
-            ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-                DiscordHandler.shutdown();
-            });
-            LOGGER.info("FAuth: Logged in to Discord");
+        LOGGER.info("FAuth: Code expiration time is {} minutes", CONFIG.codeExpiry());
+        LOGGER.info("FAuth: Code tries are {}", CONFIG.code_tries());
+        LOGGER.info("FAuth: Code timeout is {} minutes", CONFIG.code_timeout());
+
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+
+            for (var entry : CODE_TRIES.entrySet()) {
+                tick_count++;
+                if (tick_count >= 600) {
+                    if (entry.getValue().epoch >= CONFIG.code_timeout()) {
+                        CODE_TRIES.remove(entry.getKey());
+                    }
+                    tick_count = 0;
+                }
+           }
+        });
+
+        if (!CONFIG.discordToken().isBlank()) {
+            try {
+                DiscordHandler.runBot(CONFIG.discordToken(), CONFIG.codeExpiry());
+                ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+                    DiscordHandler.shutdown();
+                });
+                LOGGER.info("FAuth: Logged in to Discord");
+            } catch (Exception e) {
+                LOGGER.info("FAuth: {}", e.getMessage());
+            }
 
         } else {
             LOGGER.info("FAuth: Discord bot token not provided");

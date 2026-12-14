@@ -23,6 +23,8 @@ import thepangel.fauth.core.LoginType;
 
 import java.util.Objects;
 
+import static thepangel.fauth.FAuth.LOGGER;
+
 @Mixin(ServerLoginPacketListenerImpl.class)
 public class ClientTypeMixin {
 
@@ -31,9 +33,6 @@ public class ClientTypeMixin {
 
     @Unique
     private LoginType.ClientType fauth$type;
-
-    @Unique
-    private static final Logger FAUTH$LOGGER = LogUtils.getLogger();
 
     @Inject(method = "handleKey", at = @At(value = "INVOKE", target = "Ljava/lang/Thread;start()V"), cancellable = true)
     // Skip Mojang Server verification for cracked players, but server stays in online mode for encryption purposes
@@ -51,8 +50,8 @@ public class ClientTypeMixin {
     private void fauth$classify(final ServerboundHelloPacket packet, CallbackInfo info) {
         fauth$type = LoginType.checkUUID(packet.profileId());
 
-        FAUTH$LOGGER.info("FAuth: Type is {}", fauth$type);
-        FAUTH$LOGGER.info("UUID is {}", packet.profileId());
+        LOGGER.info("FAuth: Type is {}", fauth$type);
+        LOGGER.info("UUID is {}", packet.profileId());
     }
 
     // Disable auth on cracked clients
@@ -72,8 +71,8 @@ public class ClientTypeMixin {
                 fauth$type = LoginType.ClientType.BEDROCK;
 
             }
-            FAUTH$LOGGER.info("FAuth: Type is {}", fauth$type);
-            FAUTH$LOGGER.info("UUID is {}", profile.id());
+            LOGGER.info("FAuth: Type is {}", fauth$type);
+            LOGGER.info("UUID is {}", profile.id());
         }
 
 

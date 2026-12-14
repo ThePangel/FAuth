@@ -2,12 +2,14 @@ package thepangel.fauth;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ConfigurationTask;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import org.geysermc.floodgate.api.FloodgateApi;
 import org.jspecify.annotations.NonNull;
+import org.spongepowered.asm.mixin.Unique;
 import thepangel.fauth.core.DatabaseHandler;
 import thepangel.fauth.core.LoginType;
 import thepangel.fauth.mixin.serverConnectionAccessor;
@@ -15,9 +17,12 @@ import thepangel.fauth.mixin.serverConnectionAccessor;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.sql.SQLException;
+import java.time.Duration;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import static thepangel.fauth.FAuth.*;
 
 public final class AuthTask implements ConfigurationTask {
     public static final ConfigurationTask.Type TYPE = new ConfigurationTask.Type("fauth:auth");
@@ -30,11 +35,39 @@ public final class AuthTask implements ConfigurationTask {
         this.handler = handler;
     }
 
+    @Unique
+    private String ip;
+
     @Override
     public void start(@NonNull Consumer<Packet<?>> connection) {
-        DatabaseHandler.UserData userData;
+        final UUID id = handler.getOwner().id();
+        final String name = handler.getOwner().name().toUpperCase(Locale.ROOT);
 
-        UUID id = handler.getOwner().id();
+        Connection netConn = ((serverConnectionAccessor) handler).fauth$getConnection();
+        SocketAddress remoteAddr = netConn.getRemoteAddress();
+
+        if (remoteAddr instanceof InetSocketAddress inet && inet.getAddress() != null) {
+            ip = inet.getAddress().getHostAddress();
+        }
+
+        final FAuth.codeKey codeKey = new FAuth.codeKey(ip, name);
+
+        FAuth.codeValue updated = CODE_TRIES.compute(codeKey, (_, current) -> {
+            if (current == null || current.epoch() < System.currentTimeMillis()) {
+                if (checkIfCeiling()) {
+                    handler.disconnect(Component.literal("Too many tries, try again later."));
+                    return null;
+                }
+                return new codeValue(0, System.currentTimeMillis() + Duration.ofMinutes(CONFIG.code_timeout()).toMillis());
+
+
+            } else return current;
+        });
+        if (updated == null || (updated.tries() >= FAuth.CONFIG.code_tries()) ) {
+            handler.disconnect(Component.literal("Too many tries, try again later."));
+        }
+
+        DatabaseHandler.UserData userData;
 
         try {
             userData = DatabaseHandler.checkDb(id);
@@ -46,30 +79,24 @@ public final class AuthTask implements ConfigurationTask {
             if (FabricLoader.getInstance().isModLoaded("floodgate-modded")) {
                 FloodgateApi api = FloodgateApi.getInstance();
                 if (api.isFloodgatePlayer(id)) {
-                    connection.accept(AuthDialogs.signUpOnlinePacket(server));
+                    connection.accept(AuthDialogs.signUpOnlinePacket(server, null));
                 }
             }
             if ((LoginType.checkUUID(id) == LoginType.ClientType.PREMIUM)) {
-                connection.accept(AuthDialogs.signUpOnlinePacket(server));
+                connection.accept(AuthDialogs.signUpOnlinePacket(server, null));
             } else {
-                connection.accept(AuthDialogs.signUpPacket(server));
+                connection.accept(AuthDialogs.signUpPacket(server, null));
             }
         } else if (userData.type != LoginType.ClientType.OFFLINE) {
             handler.completeTask(TYPE);
         } else {
-            Connection netConn = ((serverConnectionAccessor) (Object) handler).fauth$getConnection();
-            SocketAddress remoteAddr = netConn.getRemoteAddress();
             try {
-                if (remoteAddr instanceof InetSocketAddress inet && inet.getAddress() != null) {
-                    String ip = inet.getAddress().getHostAddress();
-                    if (DatabaseHandler.checkIpDb(id, ip)) {
-                        handler.completeTask(TYPE);
+                if (DatabaseHandler.checkIpDb(id, ip)) {
+                    handler.completeTask(TYPE);
 
-                    } else {
-                        connection.accept(AuthDialogs.logInPacket(server));
-                    }
+                } else {
+                    connection.accept(AuthDialogs.logInPacket(server, null));
                 }
-
             } catch (SQLException e) {
                 throw new RuntimeException(e);
             }
