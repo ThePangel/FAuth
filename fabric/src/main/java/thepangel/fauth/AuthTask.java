@@ -50,20 +50,19 @@ public final class AuthTask implements ConfigurationTask {
             ip = inet.getAddress().getHostAddress();
         }
 
-        final FAuth.codeKey codeKey = new FAuth.codeKey(ip, name);
+        final FAuth.timeOutKey timeOutKey = new FAuth.timeOutKey(ip, name);
 
-        FAuth.codeValue updated = CODE_TRIES.compute(codeKey, (_, current) -> {
+        FAuth.timeOutValue updated = CODE_TRIES.compute(timeOutKey, (_, current) -> {
             if (current == null || current.epoch() < System.currentTimeMillis()) {
                 if (checkIfCeiling()) {
                     handler.disconnect(Component.literal("Too many tries, try again later."));
                     return null;
                 }
-                return new codeValue(0, System.currentTimeMillis() + Duration.ofMinutes(CONFIG.code_timeout()).toMillis());
-
+                return new timeOutValue(0, System.currentTimeMillis() + Duration.ofMinutes(CONFIG.timeout_minutes()).toMillis());
 
             } else return current;
         });
-        if (updated == null || (updated.tries() >= FAuth.CONFIG.code_tries()) ) {
+        if (updated == null || (updated.tries() >= FAuth.CONFIG.tries()) ) {
             handler.disconnect(Component.literal("Too many tries, try again later."));
         }
 
@@ -85,7 +84,7 @@ public final class AuthTask implements ConfigurationTask {
             if ((LoginType.checkUUID(id) == LoginType.ClientType.PREMIUM)) {
                 connection.accept(AuthDialogs.signUpOnlinePacket(server, null));
             } else {
-                connection.accept(AuthDialogs.signUpPacket(server, null));
+                connection.accept(AuthDialogs.signUpPacket(server, null,null, null));
             }
         } else if (userData.type != LoginType.ClientType.OFFLINE) {
             handler.completeTask(TYPE);

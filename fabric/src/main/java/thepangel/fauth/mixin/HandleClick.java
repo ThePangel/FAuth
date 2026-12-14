@@ -61,18 +61,40 @@ public abstract class HandleClick {
 
 
     @Unique
-    private boolean validatePassword(String password) {
-        if (password.isEmpty()) {
-            this.send(AuthDialogs.signUpPacket(server, "Password can't be empty"));
+    private boolean validatePassword(String password, String code) {
+        if (code == null) {
+            if (password.isEmpty()) {
+                this.send(AuthDialogs.logInPacket(server, "Password can't be empty"));
+                return true;
+            } else if (password.getBytes(StandardCharsets.UTF_8).length < 8) {
+                this.send(AuthDialogs.logInPacket(server, "Password too short"));
+                return true;
+            } else if (password.getBytes(StandardCharsets.UTF_8).length > 24) {
+                this.send(AuthDialogs.logInPacket(server, "Password too long"));
+                return true;
+            }
+        } else if (password.isEmpty()) {
+            this.send(AuthDialogs.signUpPacket(server, "Password can't be empty", code, null));
             return true;
         } else if (password.getBytes(StandardCharsets.UTF_8).length < 8) {
-            this.send(AuthDialogs.signUpPacket(server, "Password too short"));
+            this.send(AuthDialogs.signUpPacket(server, "Password too short", code, null));
             return true;
         } else if (password.getBytes(StandardCharsets.UTF_8).length > 24) {
-            this.send(AuthDialogs.signUpPacket(server, "Password too long"));
+            this.send(AuthDialogs.signUpPacket(server, "Password too long", code, null));
             return true;
+        } return false;
+    }
+
+    @Unique
+    private timeOutValue apply(timeOutKey key, timeOutValue current) {
+        if (current == null || current.epoch() < System.currentTimeMillis()) {
+            if (checkIfCeiling()) {
+                connection.disconnect(Component.literal("Too many tries, try again later."));
+                return null;
+            }
+            return new timeOutValue(1, System.currentTimeMillis());
         }
-        return false;
+        return new timeOutValue(current.tries() + 1, current.epoch());
     }
 
     @Inject(method = "handleCustomClickAction", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;handleCustomClickAction(Lnet/minecraft/resources/Identifier;Ljava/util/Optional;)V"), cancellable = true)
@@ -84,7 +106,8 @@ public abstract class HandleClick {
         final UUID id = this.getOwner().id();
         final String name = this.getOwner().name().toUpperCase(Locale.ROOT);
 
-        final FAuth.codeKey codeKey = new FAuth.codeKey(ip, name);
+        final FAuth.timeOutKey tOKey = new FAuth.timeOutKey(ip, name);
+
 
         if (packet.id().toString().equals("fauth:kick")) {
             this.disconnect(Component.literal("Disconnected from server."));
@@ -103,35 +126,42 @@ public abstract class HandleClick {
 
                 String code = payload.getString("Code").orElse("");
 
+                String password = payload.getString("Password").orElse("");
+                if (validatePassword(password, code)) {
 
-                try {
-                    int _ = Integer.parseUnsignedInt(code);
-                } catch (NumberFormatException nfe) {
-                    FAuth.codeValue updated = CODE_TRIES.compute(codeKey, (_, current) -> {
+                    timeOutValue updated = PASS_TRIES.compute(tOKey, (_, current) -> {
                         if (current == null || current.epoch() < System.currentTimeMillis()) {
                             if (checkIfCeiling()) {
                                 connection.disconnect(Component.literal("Too many tries, try again later."));
                                 return null;
                             }
-                            return new FAuth.codeValue(1, System.currentTimeMillis());
+                            return new FAuth.timeOutValue(1, System.currentTimeMillis());
                         }
-                        return new FAuth.codeValue(current.tries() + 1, current.epoch());
+                        return new FAuth.timeOutValue(current.tries() + 1, current.epoch());
                     });
+                    ci.cancel();
+                    return;
+                }
+                try {
+                    int _ = Integer.parseUnsignedInt(code);
+                } catch (NumberFormatException nfe) {
+
+                    timeOutValue updated = CODE_TRIES.compute(tOKey, this::apply);
                     if (LoginType.isCracked(LoginType.checkUUID(id))) {
 
 
-                        if (updated == null || (updated.tries() >= FAuth.CONFIG.code_tries())) {
+                        if (updated == null || (updated.tries() >= FAuth.CONFIG.tries())) {
                             this.disconnect(Component.literal("Too many tries, try again later."));
                         }
 
-                        this.send(AuthDialogs.signUpPacket(server, "Couldn't parse into int"));
+                        this.send(AuthDialogs.signUpPacket(server, "Couldn't parse code into int, please use only numbers", null, password));
                     } else {
 
-                        if (updated == null || (updated.tries() >= FAuth.CONFIG.code_tries())) {
+                        if (updated == null || (updated.tries() >= FAuth.CONFIG.tries())) {
                             this.disconnect(Component.literal("Too many tries, try again later."));
                         }
 
-                        this.send(AuthDialogs.signUpOnlinePacket(server, "Couldn't parse into int"));
+                        this.send(AuthDialogs.signUpOnlinePacket(server, "Couldn't parse code into int, please use only numbers"));
                     }
                     ci.cancel();
                     return;
@@ -152,15 +182,11 @@ public abstract class HandleClick {
                         } else {
                             type = LoginType.checkUUID(id).toString();
                         }
-                        String password = payload.getString("Password").orElse("");
-                        if (validatePassword(password)) {
-                            ci.cancel();
-                            return;
-                        }
+
                         CryptoHandler.hashAsync(password).thenAcceptAsync(hashed_password -> {
                             try {
                                 DatabaseHandler.registerDb(id, name, type, hashed_password);
-                                CODE_TRIES.remove(codeKey);
+                                CODE_TRIES.remove(tOKey);
                             } catch (SQLException e) {
                                 throw new RuntimeException(e);
                             }
@@ -181,22 +207,22 @@ public abstract class HandleClick {
 
                     }
                 } else {
-                    FAuth.codeValue updated = CODE_TRIES.compute(codeKey, (_, current) -> {
+                    timeOutValue updated = CODE_TRIES.compute(tOKey, (_, current) -> {
                         if (current == null || current.epoch() < System.currentTimeMillis()) {
                             if (checkIfCeiling()) {
                                 connection.disconnect(Component.literal("Too many tries, try again later."));
                                 return null;
                             }
-                            return new codeValue(0, System.currentTimeMillis() + Duration.ofMinutes(CONFIG.code_timeout()).toMillis());
+                            return new timeOutValue(0, System.currentTimeMillis() + Duration.ofMinutes(CONFIG.timeout_minutes()).toMillis());
                         }
-                        return new FAuth.codeValue(current.tries() + 1, current.epoch());
+                        return new timeOutValue(current.tries() + 1, current.epoch());
                     });
-                    if (updated == null || (updated.tries() >= FAuth.CONFIG.code_tries())) {
+                    if (updated == null || (updated.tries() >= FAuth.CONFIG.tries())) {
                         this.disconnect(Component.literal("Too many tries, try again later."));
                     }
 
                     if (LoginType.isCracked(LoginType.checkUUID(id))) {
-                        this.send(AuthDialogs.signUpPacket(server, "Invalid code"));
+                        this.send(AuthDialogs.signUpPacket(server, "Invalid code", null, password));
                     } else {
                         this.send(AuthDialogs.signUpOnlinePacket(server, "Invalid code"));
                     }
@@ -212,7 +238,7 @@ public abstract class HandleClick {
                 }
 
                 String password = payload.getString("Password").orElse("");
-                if (validatePassword(password)) {
+                if (validatePassword(password, null)) {
                     ci.cancel();
                     return;
                 }
@@ -243,5 +269,6 @@ public abstract class HandleClick {
         }
 
     }
+
 
 }

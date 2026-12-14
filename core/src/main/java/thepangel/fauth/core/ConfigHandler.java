@@ -6,21 +6,24 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
-public record ConfigHandler(int codeExpiry, String discordToken, int code_tries, int code_timeout) {
+public record ConfigHandler(int codeExpiry, String discordToken, int tries, int timeout_minutes, int timeout_max_tries) {
     private static final String DEFAULTS = """
             # FAuth settings
             # Discord bot token
             discord_token=
-           \s
+            \s
             # Minutes before an unused code expires
             code-expiry-minutes=2
-           \s
-            # Tries user has to enter the code before being timed out       \s
-            code-tries=5
-           \s
+            \s
+            # Tries user has to enter the code/password before being timed out       \s
+            tries=5
+            \s
             # Minutes user gets rejected after missing enough attempts
-            code-timeout-minutes=5
-           \s""";
+            timeout-minutes=5
+            \s
+            # Amount of max tries total before refusing any more connections
+            timeout-max-tries=1000
+            """;
 
     static Properties properties = new Properties();
 
@@ -35,11 +38,12 @@ public record ConfigHandler(int codeExpiry, String discordToken, int code_tries,
             properties.load(new FileInputStream(dir.toFile()));
             int code_expiry = (Integer.parseInt(properties.getProperty("code-expiry-minutes")) != 0) ? Integer.parseInt(properties.getProperty("code-expiry-minutes")) : 2;
             String discord_token = properties.getProperty("discord_token");
-            int code_tries = (Integer.parseInt(properties.getProperty("code-tries")) != 0) ? Integer.parseInt(properties.getProperty("code-tries")) : 5;
-            int code_timeout_minutes = (Integer.parseInt(properties.getProperty("code-timeout-minutes")) != 0) ? Integer.parseInt(properties.getProperty("code-timeout-minutes")) : 5;
+            int tries = (Integer.parseInt(properties.getProperty("tries")) != 0) ? Integer.parseInt(properties.getProperty("tries")) : 5;
+            int timeout_minutes = (Integer.parseInt(properties.getProperty("timeout-minutes")) != 0) ? Integer.parseInt(properties.getProperty("timeout-minutes")) : 5;
+            int timeout_max_tries = (Integer.parseInt(properties.getProperty("timeout-max-tries")) != 0) ? Integer.parseInt(properties.getProperty("timeout-max-tries")) : 1000;
 
 
-            return new ConfigHandler(code_expiry, discord_token, code_tries, code_timeout_minutes);
+            return new ConfigHandler(code_expiry, discord_token, tries, timeout_minutes, timeout_max_tries);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

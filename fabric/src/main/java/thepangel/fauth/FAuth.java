@@ -19,7 +19,6 @@ import thepangel.fauth.core.DiscordHandler;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.time.Duration;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class FAuth implements ModInitializer {
@@ -32,7 +31,7 @@ public class FAuth implements ModInitializer {
 
     public static boolean checkIfCeiling() {
         if (CODE_TRIES.size() >= MAX_ENTRIES) {
-            for(var entry : CODE_TRIES.entrySet()) {
+            for (var entry : CODE_TRIES.entrySet()) {
                 if (entry.getValue().epoch() < System.currentTimeMillis()) {
                     CODE_TRIES.remove(entry.getKey());
                 }
@@ -43,11 +42,15 @@ public class FAuth implements ModInitializer {
         return false;
     }
 
-    public record codeKey(String ip, String name) {}
-    public record codeValue(Integer tries, Long epoch) {}
+    public record timeOutKey(String ip, String name) {
+    }
 
-    final public static int MAX_ENTRIES = 10_000;
-    public static final ConcurrentHashMap<codeKey, codeValue> CODE_TRIES = new ConcurrentHashMap<>();
+    public record timeOutValue(Integer tries, Long epoch) {
+    }
+
+    public static int MAX_ENTRIES;
+    public static final ConcurrentHashMap<timeOutKey, timeOutValue> CODE_TRIES = new ConcurrentHashMap<>();
+    public static final ConcurrentHashMap<timeOutKey, timeOutValue> PASS_TRIES = new ConcurrentHashMap<>();
 
     private int tick_count;
 
@@ -70,21 +73,24 @@ public class FAuth implements ModInitializer {
         LOGGER.info("FAuth: Database has been initialized");
 
         CONFIG = ConfigHandler.getConfig(FabricLoader.getInstance().getConfigDir().resolve("fauth"));
+        MAX_ENTRIES = CONFIG.timeout_max_tries();
         LOGGER.info("FAuth: Code expiration time is {} minutes", CONFIG.codeExpiry());
-        LOGGER.info("FAuth: Code tries are {}", CONFIG.code_tries());
-        LOGGER.info("FAuth: Code timeout is {} minutes", CONFIG.code_timeout());
+        LOGGER.info("FAuth: Auth tries are {}", CONFIG.tries());
+        LOGGER.info("FAuth: Auth timeout is {} minutes", CONFIG.timeout_minutes());
+        LOGGER.info("FAuth: Timeout max tries is {}", MAX_ENTRIES);
+
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
 
             for (var entry : CODE_TRIES.entrySet()) {
                 tick_count++;
                 if (tick_count >= 600) {
-                    if (entry.getValue().epoch >= CONFIG.code_timeout()) {
+                    if (entry.getValue().epoch >= CONFIG.timeout_minutes()) {
                         CODE_TRIES.remove(entry.getKey());
                     }
                     tick_count = 0;
                 }
-           }
+            }
         });
 
         if (!CONFIG.discordToken().isBlank()) {

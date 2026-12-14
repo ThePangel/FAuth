@@ -27,14 +27,16 @@ public class AuthDialogs {
                           "width": 50,
                           "label": "Code",
                           "label_visible": true,
-                          "max_length": 5
+                          "max_length": 5,
+                          initial: %CODE%
                         },
                         {
                           "type": "minecraft:text",
                           "key": "Password",
                           "label": "Password",
                           "label_visible": true,
-                          "max_length": 24
+                          "max_length": 24,
+                          initial: %PASSWORD%
                         }
                       ],
                       "can_close_with_escape": false,
@@ -141,12 +143,18 @@ public class AuthDialogs {
             }
             """;
 
-    public static ClientboundShowDialogPacket signUpPacket(MinecraftServer server, String error) {
+    public static ClientboundShowDialogPacket signUpPacket(MinecraftServer server, String error, String code, String password) {
         String errorBlock = error == null ? "" : """
                 { "type": "minecraft:plain_message",
                   "contents": { "text": %s, "color": "red" } },
                 """.formatted(new JsonPrimitive(error));
-        JsonElement json = JsonParser.parseString(REGISTER_JSON.replace("%ERROR%", errorBlock));
+        String codeBlock = code == null
+                ? "\"\""
+                : new JsonPrimitive(code).toString();
+        String passwordBlock = password == null
+                ? "\"\""
+                : new JsonPrimitive(password).toString();
+        JsonElement json = JsonParser.parseString(REGISTER_JSON.replace("%ERROR%", errorBlock).replace("%CODE%", codeBlock).replace("%PASSWORD%", passwordBlock));
         RegistryOps<JsonElement> ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
         Dialog dialog = Dialog.DIRECT_CODEC.parse(ops, json).getOrThrow();
         return new ClientboundShowDialogPacket(Holder.direct(dialog));

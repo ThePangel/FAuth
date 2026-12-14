@@ -4,6 +4,16 @@ pluginManagement {
             name = 'Fabric'
             url = 'https://maven.fabricmc.net/'
         }
+
+        // Gracias LaLiga 🙏🙏
+        maven {
+            name = 'Fabric2'
+            url = 'https://maven2.fabricmc.net/'
+        }
+        maven {
+            name = 'Fabric3'
+            url = 'https://maven3.fabricmc.net/'
+        }
         mavenCentral()
         gradlePluginPortal()
     }
