@@ -148,11 +148,9 @@ public abstract class HandleClick {
                                 type = LoginType.ClientType.BEDROCK.toString();
                             } else {
                                 type = LoginType.checkUUID(id).toString();
-
                             }
                         } else {
                             type = LoginType.checkUUID(id).toString();
-
                         }
                         String password = payload.getString("Password").orElse("");
                         if (validatePassword(password)) {
@@ -162,6 +160,7 @@ public abstract class HandleClick {
                         CryptoHandler.hashAsync(password).thenAcceptAsync(hashed_password -> {
                             try {
                                 DatabaseHandler.registerDb(id, name, type, hashed_password);
+                                CODE_TRIES.remove(codeKey);
                             } catch (SQLException e) {
                                 throw new RuntimeException(e);
                             }
