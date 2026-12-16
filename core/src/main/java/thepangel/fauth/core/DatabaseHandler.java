@@ -97,6 +97,7 @@ public class DatabaseHandler {
         String sql = """
                 INSERT INTO player_ips (uuid, ip, last_seen)
                 VALUES (?, ?, ?)
+                ON CONFLICT(uuid, ip) DO UPDATE SET last_seen = excluded.last_seen;
                 """;
         PreparedStatement stmt = connection.prepareStatement(sql);
         stmt.setString(1, uuid.toString());
@@ -105,7 +106,7 @@ public class DatabaseHandler {
         stmt.executeUpdate();
     }
 
-    public static boolean checkIpDb(UUID uuid, String ip) throws SQLException {
+    public static boolean checkIpDb(UUID uuid, String ip, int days) throws SQLException {
         String sql = "SELECT ip, last_seen FROM player_ips WHERE uuid = ?";
 
 
@@ -117,7 +118,7 @@ public class DatabaseHandler {
                     String db_ip = rs.getString("ip");
                     long first_seen = rs.getLong("last_seen");
 
-                    if (Instant.now().getEpochSecond() >= first_seen + 60L * 60 * 24 * 30) {
+                    if (Instant.now().getEpochSecond() >= first_seen + 60L * 60 * 24 * days) {
                         String deleteSql = "DELETE FROM player_ips WHERE ip = ? AND uuid = ?";
                         try (PreparedStatement deleteStmt = connection.prepareStatement(deleteSql)) {
                             deleteStmt.setString(1, db_ip);

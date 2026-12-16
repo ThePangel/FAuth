@@ -32,7 +32,6 @@ import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.UUID;
 
 import static thepangel.fauth.FAuth.*;
@@ -72,6 +71,9 @@ public abstract class HandleClick {
             } else if (password.getBytes(StandardCharsets.UTF_8).length > 24) {
                 this.send(AuthDialogs.logInPacket(server, "Password too long"));
                 return true;
+            } else if (password.contains(" ")) {
+                this.send(AuthDialogs.signUpPacket(server, "Password can't have spaces", code, null));
+                return true;
             }
         } else if (password.isEmpty()) {
             this.send(AuthDialogs.signUpPacket(server, "Password can't be empty", code, null));
@@ -82,7 +84,11 @@ public abstract class HandleClick {
         } else if (password.getBytes(StandardCharsets.UTF_8).length > 24) {
             this.send(AuthDialogs.signUpPacket(server, "Password too long", code, null));
             return true;
-        } return false;
+        } else if (password.contains(" ")) {
+            this.send(AuthDialogs.signUpPacket(server, "Password can't have spaces", code, null));
+            return true;
+        }
+        return false;
     }
 
     @Unique
@@ -126,20 +132,39 @@ public abstract class HandleClick {
 
                 String code = payload.getString("Code").orElse("");
 
-                String password = payload.getString("Password").orElse("");
-                if (validatePassword(password, code)) {
+                LoginType.ClientType type;
 
-                    timeOutValue updated = PASS_TRIES.compute(tOKey, (_, current) -> {
-                        if (current == null || current.epoch() < System.currentTimeMillis()) {
-                            if (checkIfCeiling()) {
-                                connection.disconnect(Component.literal("Too many tries, try again later."));
-                                return null;
+                if (FabricLoader.getInstance().isModLoaded("floodgate-modded")) {
+                    FloodgateApi floodgate = FloodgateApi.getInstance();
+
+                    if (floodgate.isFloodgatePlayer(id)) {
+                        type = LoginType.ClientType.BEDROCK;
+                    } else {
+                        type = LoginType.checkUUID(id);
+                    }
+                } else {
+                    type = LoginType.checkUUID(id);
+                }
+
+                String password = payload.getString("Password").orElse("").trim();
+                if (type == LoginType.ClientType.OFFLINE) {
+                    if (validatePassword(password, code)) {
+                        PASS_TRIES.compute(tOKey, (_, current) -> {
+                            if (current == null || current.epoch() < System.currentTimeMillis()) {
+                                if (checkIfCeiling()) {
+                                    connection.disconnect(Component.literal("Too many tries, try again later."));
+                                    return null;
+                                }
+                                return new FAuth.timeOutValue(1, System.currentTimeMillis());
                             }
-                            return new FAuth.timeOutValue(1, System.currentTimeMillis());
-                        }
-                        return new FAuth.timeOutValue(current.tries() + 1, current.epoch());
-                    });
-                    ci.cancel();
+                            return new FAuth.timeOutValue(current.tries() + 1, current.epoch());
+                        });
+                        ci.cancel();
+                        return;
+                    }
+                }
+                if (code.isBlank()) {
+                    this.send(AuthDialogs.signUpPacket(server, "Code can't be empty", null, password));
                     return;
                 }
                 try {
@@ -166,32 +191,18 @@ public abstract class HandleClick {
                     ci.cancel();
                     return;
                 }
-
                 if (CodeHandler.checkCode(Integer.parseUnsignedInt(code))) {
                     if ((Object) this instanceof ServerConfigurationPacketListenerImpl listener) {
-                        String type;
-
-                        if (FabricLoader.getInstance().isModLoaded("floodgate-modded")) {
-                            FloodgateApi floodgate = FloodgateApi.getInstance();
-
-                            if (floodgate.isFloodgatePlayer(id)) {
-                                type = LoginType.ClientType.BEDROCK.toString();
-                            } else {
-                                type = LoginType.checkUUID(id).toString();
-                            }
-                        } else {
-                            type = LoginType.checkUUID(id).toString();
-                        }
 
                         CryptoHandler.hashAsync(password).thenAcceptAsync(hashed_password -> {
                             try {
-                                DatabaseHandler.registerDb(id, name, type, hashed_password);
+                                DatabaseHandler.registerDb(id, name, type.toString(), hashed_password);
                                 CODE_TRIES.remove(tOKey);
                             } catch (SQLException e) {
                                 throw new RuntimeException(e);
                             }
 
-                            if (Objects.equals(type, LoginType.ClientType.OFFLINE.toString())) {
+                            if (type == LoginType.ClientType.OFFLINE) {
                                 try {
                                     DatabaseHandler.registerIpDb(id, ip);
                                 } catch (SQLException e) {
@@ -200,7 +211,8 @@ public abstract class HandleClick {
                             }
 
                             listener.completeTask(AuthTask.TYPE);
-                        }, this.server).exceptionally(_ -> {
+                        }, this.server).exceptionally(ex -> {
+                            LOGGER.error("Sign-up failed for {} ({})", name, id, ex);
                             this.server.execute(() -> listener.disconnect(Component.literal("Sign-up failed.")));
                             return null;
                         });
