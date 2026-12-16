@@ -74,7 +74,8 @@ java {
 jar {
     def projectName = project.name
     inputs.property "projectName", projectName
-
+    archiveBaseName = "FAuth-${project.version}+${project.minecraft_version}"
+    archiveVersion = ""
     from("LICENSE") {
         rename { "${it}_$projectName" }
     }
