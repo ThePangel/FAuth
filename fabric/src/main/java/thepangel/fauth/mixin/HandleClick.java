@@ -7,6 +7,8 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketUtils;
+import net.minecraft.network.protocol.common.ServerCommonPacketListener;
 import net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
@@ -56,11 +58,11 @@ public abstract class HandleClick {
     public abstract void send(Packet<?> packet);
 
     @Unique
-    private String ip;
+    private String fauth$ip;
 
 
     @Unique
-    private boolean validatePassword(String password, String code) {
+    private boolean fauth$validatePassword(String password, String code) {
         if (code == null) {
             if (password.isEmpty()) {
                 this.send(AuthDialogs.logInPacket(server, "Password can't be empty"));
@@ -72,7 +74,7 @@ public abstract class HandleClick {
                 this.send(AuthDialogs.logInPacket(server, "Password too long"));
                 return true;
             } else if (password.contains(" ")) {
-                this.send(AuthDialogs.signUpPacket(server, "Password can't have spaces", code, null));
+                this.send(AuthDialogs.signUpPacket(server, "Password can't have spaces", null, null));
                 return true;
             }
         } else if (password.isEmpty()) {
@@ -92,27 +94,33 @@ public abstract class HandleClick {
     }
 
     @Unique
-    private timeOutValue apply(timeOutKey key, timeOutValue current) {
-        if (current == null || current.epoch() < System.currentTimeMillis()) {
+    private timeOutValue fauth$apply(timeOutKey key, timeOutValue current) {
+        if (current == null || current.expiresAt() < System.currentTimeMillis()) {
             if (checkIfCeiling()) {
                 connection.disconnect(Component.literal("Too many tries, try again later."));
                 return null;
             }
             return new timeOutValue(1, System.currentTimeMillis());
         }
-        return new timeOutValue(current.tries() + 1, current.epoch());
+        return new timeOutValue(current.tries() + 1, current.expiresAt());
     }
 
-    @Inject(method = "handleCustomClickAction", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;handleCustomClickAction(Lnet/minecraft/resources/Identifier;Ljava/util/Optional;)V"), cancellable = true)
+    @Inject(method = "handleCustomClickAction", at = @At("HEAD"), cancellable = true)
     private void fauth$click(ServerboundCustomClickActionPacket packet, CallbackInfo ci) throws SQLException {
+        if (!packet.id().getNamespace().equals("fauth")) {
+            return;
+        }
+
+        PacketUtils.ensureRunningOnSameThread(packet, (ServerCommonPacketListener) this, this.server.packetProcessor());
+
         if (connection.getRemoteAddress() instanceof InetSocketAddress inet && inet.getAddress() != null) {
-            ip = inet.getAddress().getHostAddress();
+            fauth$ip = inet.getAddress().getHostAddress();
         }
 
         final UUID id = this.getOwner().id();
         final String name = this.getOwner().name().toUpperCase(Locale.ROOT);
 
-        final FAuth.timeOutKey tOKey = new FAuth.timeOutKey(ip, name);
+        final FAuth.timeOutKey tOKey = new FAuth.timeOutKey(fauth$ip, name);
 
 
         if (packet.id().toString().equals("fauth:kick")) {
@@ -134,7 +142,7 @@ public abstract class HandleClick {
 
                 LoginType.ClientType type;
 
-                if (FabricLoader.getInstance().isModLoaded("floodgate-modded")) {
+                if (FabricLoader.getInstance().isModLoaded("floodgate")) {
                     FloodgateApi floodgate = FloodgateApi.getInstance();
 
                     if (floodgate.isFloodgatePlayer(id)) {
@@ -148,16 +156,16 @@ public abstract class HandleClick {
 
                 String password = payload.getString("Password").orElse("").trim();
                 if (type == LoginType.ClientType.OFFLINE) {
-                    if (validatePassword(password, code)) {
+                    if (fauth$validatePassword(password, code)) {
                         PASS_TRIES.compute(tOKey, (_, current) -> {
-                            if (current == null || current.epoch() < System.currentTimeMillis()) {
+                            if (current == null || current.expiresAt() < System.currentTimeMillis()) {
                                 if (checkIfCeiling()) {
                                     connection.disconnect(Component.literal("Too many tries, try again later."));
                                     return null;
                                 }
-                                return new FAuth.timeOutValue(1, System.currentTimeMillis());
+                                return new FAuth.timeOutValue(1, System.currentTimeMillis() + Duration.ofMinutes(CONFIG.timeout_minutes()).toMillis());
                             }
-                            return new FAuth.timeOutValue(current.tries() + 1, current.epoch());
+                            return new FAuth.timeOutValue(current.tries() + 1, current.expiresAt());
                         });
                         ci.cancel();
                         return;
@@ -171,7 +179,7 @@ public abstract class HandleClick {
                     int _ = Integer.parseUnsignedInt(code);
                 } catch (NumberFormatException nfe) {
 
-                    timeOutValue updated = CODE_TRIES.compute(tOKey, this::apply);
+                    timeOutValue updated = CODE_TRIES.compute(tOKey, this::fauth$apply);
                     if (LoginType.isCracked(LoginType.checkUUID(id))) {
 
 
@@ -204,7 +212,7 @@ public abstract class HandleClick {
 
                             if (type == LoginType.ClientType.OFFLINE) {
                                 try {
-                                    DatabaseHandler.registerIpDb(id, ip);
+                                    DatabaseHandler.registerIpDb(id, fauth$ip);
                                 } catch (SQLException e) {
                                     throw new RuntimeException(e);
                                 }
@@ -220,14 +228,14 @@ public abstract class HandleClick {
                     }
                 } else {
                     timeOutValue updated = CODE_TRIES.compute(tOKey, (_, current) -> {
-                        if (current == null || current.epoch() < System.currentTimeMillis()) {
+                        if (current == null || current.expiresAt() < System.currentTimeMillis()) {
                             if (checkIfCeiling()) {
                                 connection.disconnect(Component.literal("Too many tries, try again later."));
                                 return null;
                             }
                             return new timeOutValue(0, System.currentTimeMillis() + Duration.ofMinutes(CONFIG.timeout_minutes()).toMillis());
                         }
-                        return new timeOutValue(current.tries() + 1, current.epoch());
+                        return new timeOutValue(current.tries() + 1, current.expiresAt());
                     });
                     if (updated == null || (updated.tries() >= FAuth.CONFIG.tries())) {
                         this.disconnect(Component.literal("Too many tries, try again later."));
@@ -250,7 +258,7 @@ public abstract class HandleClick {
                 }
 
                 String password = payload.getString("Password").orElse("");
-                if (validatePassword(password, null)) {
+                if (fauth$validatePassword(password, null)) {
                     ci.cancel();
                     return;
                 }
@@ -262,7 +270,7 @@ public abstract class HandleClick {
                     CryptoHandler.checkAsync(password, userdata.password_hash).thenAcceptAsync(is_password -> {
                         if (is_password) {
                             try {
-                                DatabaseHandler.registerIpDb(id, ip);
+                                DatabaseHandler.registerIpDb(id, fauth$ip);
                             } catch (SQLException e) {
                                 throw new RuntimeException(e);
                             }

@@ -53,7 +53,7 @@ public final class AuthTask implements ConfigurationTask {
         final FAuth.timeOutKey timeOutKey = new FAuth.timeOutKey(ip, name);
 
         FAuth.timeOutValue updated = CODE_TRIES.compute(timeOutKey, (_, current) -> {
-            if (current == null || current.epoch() < System.currentTimeMillis()) {
+            if (current == null || current.expiresAt() < System.currentTimeMillis()) {
                 if (checkIfCeiling()) {
                     handler.disconnect(Component.literal("Too many tries, try again later."));
                     return null;
@@ -75,12 +75,15 @@ public final class AuthTask implements ConfigurationTask {
         }
 
         if (userData == null) {
-            if (FabricLoader.getInstance().isModLoaded("floodgate-modded")) {
+            if (FabricLoader.getInstance().isModLoaded("floodgate")) {
                 FloodgateApi api = FloodgateApi.getInstance();
                 if (api.isFloodgatePlayer(id)) {
                     connection.accept(AuthDialogs.signUpOnlinePacket(server, null));
+                    return;
                 }
             }
+
+
             if ((LoginType.checkUUID(id) == LoginType.ClientType.PREMIUM)) {
                 connection.accept(AuthDialogs.signUpOnlinePacket(server, null));
             } else {

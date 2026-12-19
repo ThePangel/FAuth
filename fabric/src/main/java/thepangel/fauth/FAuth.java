@@ -8,7 +8,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.Commands;
-import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import thepangel.fauth.core.CodeHandler;
@@ -24,19 +23,25 @@ import java.util.concurrent.ConcurrentHashMap;
 public class FAuth implements ModInitializer {
     public static final String MOD_ID = "fauth";
 
-    // This logger is used to write text to the console and the log file.
-    // It is considered best practice to use your mod id as the logger's name.
-    // That way, it's clear which mod wrote info, warnings, and errors.
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     public static boolean checkIfCeiling() {
         if (CODE_TRIES.size() >= MAX_ENTRIES) {
             for (var entry : CODE_TRIES.entrySet()) {
-                if (entry.getValue().epoch() < System.currentTimeMillis()) {
+                if (entry.getValue().expiresAt() < System.currentTimeMillis()) {
                     CODE_TRIES.remove(entry.getKey());
                 }
             }
             return CODE_TRIES.size() >= MAX_ENTRIES;
+
+        }
+        if (PASS_TRIES.size() >= MAX_ENTRIES) {
+            for (var entry : PASS_TRIES.entrySet()) {
+                if (entry.getValue().expiresAt() < System.currentTimeMillis()) {
+                    PASS_TRIES.remove(entry.getKey());
+                }
+            }
+            return PASS_TRIES.size() >= MAX_ENTRIES;
 
         }
         return false;
@@ -45,7 +50,7 @@ public class FAuth implements ModInitializer {
     public record timeOutKey(String ip, String name) {
     }
 
-    public record timeOutValue(Integer tries, Long epoch) {
+    public record timeOutValue(Integer tries, Long expiresAt) {
     }
 
     public static int MAX_ENTRIES;
@@ -59,9 +64,7 @@ public class FAuth implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        // This code runs as soon as Minecraft is in a mod-load-ready state.
-        // However, some things (like resources) may still be uninitialized.
-        // Proceed with mild caution.
+
         LOGGER.info("Starting FAuth...");
 
         try {
@@ -81,25 +84,29 @@ public class FAuth implements ModInitializer {
         LOGGER.info("FAuth: If these values are not what you expect, please check your config file");
 
 
-        ServerTickEvents.END_SERVER_TICK.register(server -> {
-
-            for (var entry : CODE_TRIES.entrySet()) {
-                tick_count++;
-                if (tick_count >= 600) {
-                    if (entry.getValue().epoch >= CONFIG.timeout_minutes()) {
+        ServerTickEvents.END_SERVER_TICK.register(_ -> {
+            if (tick_count >= 600) {
+                for (var entry : CODE_TRIES.entrySet()) {
+                    if (entry.getValue().expiresAt() < System.currentTimeMillis()) {
                         CODE_TRIES.remove(entry.getKey());
                     }
-                    tick_count = 0;
+
                 }
+                for (var entry : PASS_TRIES.entrySet()) {
+                    if (entry.getValue().expiresAt() < System.currentTimeMillis()) {
+                        PASS_TRIES.remove(entry.getKey());
+                    }
+
+                }
+                tick_count = 0;
             }
+            tick_count++;
         });
 
         if (!CONFIG.discordToken().isBlank()) {
             try {
                 DiscordHandler.runBot(CONFIG.discordToken(), CONFIG.codeExpiry());
-                ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-                    DiscordHandler.shutdown();
-                });
+                ServerLifecycleEvents.SERVER_STOPPED.register(_ -> DiscordHandler.shutdown());
                 LOGGER.info("FAuth: Logged in to Discord");
             } catch (Exception e) {
                 LOGGER.info("FAuth: {}", e.getMessage());
@@ -109,21 +116,11 @@ public class FAuth implements ModInitializer {
             LOGGER.info("FAuth: Discord bot token not provided");
         }
 
-        ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
-            handler.addTask(new AuthTask(server, handler));
-        });
+        ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> handler.addTask(new AuthTask(server, handler)));
 
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
-            dispatcher.register(Commands.literal("fauth").then(Commands.literal("code").executes(context -> {
-                context.getSource().getServer().execute(() -> {
-                    LOGGER.info("Code : {}", CodeHandler.generateCode(FAuth.CONFIG.codeExpiry()));
-                });
-                return Command.SINGLE_SUCCESS;
-            })));
-        });
-    }
-
-    public static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+        CommandRegistrationCallback.EVENT.register((dispatcher, _, _) -> dispatcher.register(Commands.literal("fauth").then(Commands.literal("code").executes(context -> {
+            context.getSource().getServer().execute(() -> LOGGER.info("Code : {}", CodeHandler.generateCode(FAuth.CONFIG.codeExpiry())));
+            return Command.SINGLE_SUCCESS;
+        }))));
     }
 }
