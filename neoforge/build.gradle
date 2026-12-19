@@ -158,3 +158,8 @@ idea {
         downloadJavadoc = true
     }
 }
+
+jar {
+    archiveBaseName = "FAuth-${project.version}+${project.minecraft_version}"
+    archiveVersion = ""
+}
