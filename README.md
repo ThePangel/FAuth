@@ -2,8 +2,8 @@
 
 **FAuth** (Friend Auth) is a server-side Minecraft mod/plugin that secures a server for you and your friends **no client-side mod is required!!**
 
-It adds an invite-code verification and login screen during the configuration phase to keep you and your friends server safe from unwanted intrusion. Supports Premium players, and Bedrock players through Geyser + Floodgate.
-<
+It adds an invite-code verification and login screen during the configuration phase to keep you and your friends server safe from unwanted intrusion. Supports Premium and cracked clients without extra dependencies, and Bedrock players through Geyser + Floodgate.
+
 <div align="center">
   <img src="/fabric/src/main/resources/assets/fauth/icon.png" alt="FAuth Logo" width="200"/>
 </div>
@@ -26,20 +26,20 @@ It adds an invite-code verification and login screen during the configuration ph
 
 ### Invite Codes
 
-Admins can generate invite codes in-game or from the server console using `/code`, or let users request them through the Discord bot. Make sure to configure command permissions and allowed Discord roles appropriately.
+Admins can generate invite codes in-game or from the server console using `/fauth code`, or let users request them through the Discord bot. Make sure to configure command permissions and allowed Discord roles appropriately.
 
 ### Data Stored
 
 Account data is stored locally in an SQLite database, including:
 * UUID of the player
-* Username and account type (`premium`, `cracked`, or `bedrock`)
+* Username and account type (`PREMIUM`, `OFFLINE`, or `BEDROCK`)
 * Argon2 password hash (passwords are never stored in plain text)
 * Row creation time
 * Trusted IP addresses and expiration timestamps (only for cracked players)
 
 ### For curious devs 
 
-To maintain online mode even with cracked players, we inject, after a failed mojang verification, code to generate the players profile, instead of kicking them, if they are cracked, if premium they verify with mojang and join as normal.
+To maintain online mode even with cracked/offline players we inject during the connection phase, after a failed mojang verification on cracked/offline clients, code to generate the players profile directly, as if the server was in offline mode, instead of kicking them, if the user is premium they verify with mojang and join as normal, this guarantees premium accounts are backed by mojang verification but cracked/offline can also join.
 
 
 ## Supported Versions
