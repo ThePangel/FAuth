@@ -1,17 +1,32 @@
 plugins {
     id("java")
     idea
+    id("xyz.jpenilla.run-paper") version "3.1.0"
+    id("io.papermc.paperweight.userdev") version "2.0.0-beta.24"
+    id("com.gradleup.shadow") version "9.3.1"
+}
+
+tasks.shadowJar {
+    relocate("com.github.retrooper.packetevents", "thepangel.fauth.libs.packetevents")
+    relocate("io.github.retrooper.packetevents", "thepangel.fauth.libs.packetevents")
+    relocate("net.kyori", "thepangel.fauth.libs.kyori")
+    relocate("com.google.gson", "thepangel.fauth.libs.gson")
+    minimize()
 }
 
 repositories {
     maven(url = "https://repo.papermc.io/repository/maven-public/") {
         name = "papermc"
     }
+    maven { url = uri("https://repo.codemc.io/repository/maven-releases/") }
+    maven { url = uri("https://repo.codemc.io/repository/maven-snapshots/") }
     mavenCentral()
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.3.build.+")
+    paperweight.paperDevBundle("26.3.build.+")
+    implementation("com.github.retrooper:packetevents-spigot:2.15.1")
+    implementation("com.google.code.gson:gson:2.11.0")
 }
 
 java {
@@ -22,5 +37,11 @@ java {
 idea {
     module {
         isDownloadJavadoc = true
+    }
+}
+
+tasks {
+    runServer {
+        minecraftVersion("26.3")
     }
 }

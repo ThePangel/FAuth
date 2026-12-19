@@ -1,0 +1,14 @@
+name: FAuth
+version: 0.1.0
+main: thepangel.fauth.FAuth
+description: FAuth or Friend Auth is server plugin to secure a server for you and your friends.
+author: ThePangel
+website: https://github.com/ThePangel/FAuth
+api-version: '26.3'
+softdepend:
+  - ProtocolLib
+  - ProtocolSupport
+  - ViaVersion
+  - ViaBackwards
+  - ViaRewind
+  - Geyser-Spigot
