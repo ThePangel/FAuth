@@ -26,7 +26,7 @@ It adds an invite-code verification and login screen during the configuration ph
 
 ### Invite Codes
 
-Admins can generate invite codes in-game or from the server console using `/code`, or let users request them through the Discord bot. Make sure to configure command permissions and allowed Discord roles appropriately.
+Admins can generate invite codes in-game or from the server console using `/fauth code`, or let users request them through the Discord bot. Make sure to configure command permissions and allowed Discord roles appropriately.
 
 ### Data Stored
 
