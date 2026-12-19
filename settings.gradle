@@ -21,4 +21,4 @@ pluginManagement {
 
 rootProject.name = 'fauth'
 
-include 'core', 'fabric', 'neoforge'
+include 'core', 'fabric', 'neoforge', 'paper'
