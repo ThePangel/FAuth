@@ -2,7 +2,7 @@
 
 **FAuth** (Friend Auth) is a server-side Minecraft mod/plugin that secures a server for you and your friends **no client-side mod is required!!**
 
-It adds an invite-code verification and login screen during the configuration phase to keep you and your friends server safe from unwanted intrusion. Supports Premium players, and Bedrock players through Geyser + Floodgate.
+It adds an invite-code verification and login screen during the configuration phase to keep you and your friends server safe from unwanted intrusion. Supports Premium and cracked clients without extra dependencies, and Bedrock players through Geyser + Floodgate.
 
 <div align="center">
   <img src="/fabric/src/main/resources/assets/fauth/icon.png" alt="FAuth Logo" width="200"/>
