@@ -1,0 +1,13 @@
+{
+  "itemGroup.fauth": "Example Mod Tab",
+  "block.fauth.example_block": "Example Block",
+  "item.fauth.example_item": "Example Item",
+
+  "fauth.configuration.title": "FAuth Configs",
+  "fauth.configuration.section.fauth.common.toml": "FAuth Configs",
+  "fauth.configuration.section.fauth.common.toml.title": "FAuth Configs",
+  "fauth.configuration.items": "Item List",
+  "fauth.configuration.logDirtBlock": "Log Dirt Block",
+  "fauth.configuration.magicNumberIntroduction": "Magic Number Text",
+  "fauth.configuration.magicNumber": "Magic Number"
+}
