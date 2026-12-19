@@ -2,7 +2,12 @@
   "required": true,
   "package": "thepangel.fauth.mixin",
   "compatibilityLevel": "JAVA_25",
-  "mixins": [],
+  "mixins": [
+    "ClientTypeMixin",
+    "clientVerificationAccessor",
+    "HandleClick",
+    "serverConnectionAccessor"
+  ],
   "injectors": {
     "defaultRequire": 1
   },
