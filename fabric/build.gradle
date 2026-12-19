@@ -37,6 +37,9 @@ dependencies {
 
     implementation(project(":core"))
 
+    include(project(":core"))
+
+
     implementation 'org.xerial:sqlite-jdbc:3.55.0.0'
     implementation 'de.mkammerer:argon2-jvm:2.12'
     implementation 'net.dv8tion:JDA:6.7.0'

@@ -103,10 +103,17 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":core")) {
+    jarJar(implementation(project(':core'))) {
         exclude group: 'org.slf4j'
     }
+    jarJar(implementation('org.xerial:sqlite-jdbc:3.55.0.0')) {
+        exclude group: 'org.slf4j'
+    }
+    jarJar(implementation('de.mkammerer:argon2-jvm:2.12'))
 
+    jarJar(implementation('net.dv8tion:JDA:6.7.0')) {
+        exclude group: 'org.slf4j'
+    }
     compileOnly('org.geysermc.floodgate:api:2.2.5-SNAPSHOT')
 }
 

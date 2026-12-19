@@ -24,3 +24,5 @@ dependencies {
 test {
     useJUnitPlatform()
 }
+
+version = '0.1.0'
