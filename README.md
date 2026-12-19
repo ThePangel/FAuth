@@ -32,7 +32,7 @@ Admins can generate invite codes in-game or from the server console using `/faut
 
 Account data is stored locally in an SQLite database, including:
 * UUID of the player
-* Username and account type (`premium`, `cracked`, or `bedrock`)
+* Username and account type (`PREMIUM`, `OFFLINE`, or `BEDROCK`)
 * Argon2 password hash (passwords are never stored in plain text)
 * Row creation time
 * Trusted IP addresses and expiration timestamps (only for cracked players)
