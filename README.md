@@ -39,7 +39,7 @@ Account data is stored locally in an SQLite database, including:
 
 ### For curious devs 
 
-To maintain online mode even with cracked players, we inject, after a failed mojang verification, code to generate the players profile, instead of kicking them, if they are cracked, if premium they verify with mojang and join as normal.
+To maintain online mode even with cracked/offline players we inject during the connection phase, after a failed mojang verification on cracked/offline clients, code to generate the players profile directly, as if the server was in offline mode, instead of kicking them, if the user is premium they verify with mojang and join as normal, this guarantees premium accounts are backed by mojang verification but cracked/offline can also join.
 
 
 ## Supported Versions
