@@ -90,7 +90,7 @@ public final class AuthTask implements ConfigurationTask {
             handler.completeTask(TYPE);
         } else {
             try {
-                if (DatabaseHandler.checkIpDb(id, ip)) {
+                if (DatabaseHandler.checkIpDb(id, ip, CONFIG.days())) {
                     handler.completeTask(TYPE);
 
                 } else {

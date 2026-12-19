@@ -78,6 +78,7 @@ public class FAuth implements ModInitializer {
         LOGGER.info("FAuth: Auth tries are {}", CONFIG.tries());
         LOGGER.info("FAuth: Auth timeout is {} minutes", CONFIG.timeout_minutes());
         LOGGER.info("FAuth: Timeout max tries is {}", MAX_ENTRIES);
+        LOGGER.info("FAuth: If these values are not what you expect, please check your config file");
 
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
