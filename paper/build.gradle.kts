@@ -20,13 +20,16 @@ repositories {
     }
     maven { url = uri("https://repo.codemc.io/repository/maven-releases/") }
     maven { url = uri("https://repo.codemc.io/repository/maven-snapshots/") }
+    maven { url = uri("https://repo.opencollab.dev/main/") }
     mavenCentral()
 }
 
 dependencies {
     paperweight.paperDevBundle("26.3.build.+")
+    implementation(project(":core"))
     implementation("com.github.retrooper:packetevents-spigot:2.15.1")
     implementation("com.google.code.gson:gson:2.11.0")
+    compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
 }
 
 java {

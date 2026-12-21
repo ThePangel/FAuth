@@ -9,8 +9,8 @@ It adds an invite-code verification and login screen during the configuration ph
 </div>
 
 ## Features
-
 * **Premium account protection:** On join, the server runs standard Mojang authentication for premium accounts so they cannot be impersonated.
+    * The Paper plugin requires the server setting `online-mode=false`, the plugin it self handles mojang authentication
 * **Cracked player support:** Cracked players receive a separate account prefixed with `*` (for example, `*ThePangel`), allowing them to pick any username without colliding with existing Mojang accounts.
 * **Native configuration-phase login screen:** All new players verify using an invite code, and cracked players register a password for future logins, handled directly through Minecraft's native Dialogs.
 * **Invite-only access:** New players need a valid invite code to register, ensuring only people you invite can join.
@@ -39,8 +39,12 @@ Account data is stored locally in an SQLite database, including:
 
 ### For curious devs 
 
+#### Mod (Fabric/NeoForge)
 To maintain online mode even with cracked/offline players we inject during the connection phase, after a failed mojang verification on cracked/offline clients, code to generate the players profile directly, as if the server was in offline mode, instead of kicking them, if the user is premium they verify with mojang and join as normal, this guarantees premium accounts are backed by mojang verification but cracked/offline can also join.
+#### Plugin (Paper)
+In Paper, since we cannot modify the servers code like we can in mods using mixins, we have to do some packet listening and modifications, manually handle encryption and manually verify with Mojang servers for premium players.
 
+The downsides are, well offline mode, so no skins without a skin restorer plugin, which sucks.
 
 ## Supported Versions
 
