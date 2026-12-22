@@ -3,8 +3,13 @@ package thepangel.fauth;
 import com.mojang.brigadier.Command;
 import com.mojang.logging.LogUtils;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
+import net.minecraft.server.permissions.Permissions;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
@@ -13,6 +18,10 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterConfigurationTasksEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.neoforged.neoforge.server.permission.PermissionAPI;
+import net.neoforged.neoforge.server.permission.events.PermissionGatherEvent;
+import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
+import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
 import org.slf4j.Logger;
 import thepangel.fauth.core.CodeHandler;
 import thepangel.fauth.core.ConfigHandler;
@@ -30,6 +39,18 @@ public class FAuth {
     public static final String MODID = "fauth";
 
     public static final Logger LOGGER = LogUtils.getLogger();
+
+    public static final PermissionNode<Boolean> CODE = new PermissionNode<>(
+            "fauth",
+            "code",
+            PermissionTypes.BOOLEAN,
+            (player, uuid, context) -> player != null && player.permissions().hasPermission(Permissions.COMMANDS_ADMIN)
+    );
+
+    @SubscribeEvent
+    public static void onGatherPermissions(PermissionGatherEvent.Nodes event) {
+        event.addNodes(CODE);
+    }
 
     public static boolean checkIfCeiling() {
         if (CODE_TRIES.size() >= MAX_ENTRIES) {
@@ -122,9 +143,27 @@ public class FAuth {
 
         modEventBus.addListener((RegisterConfigurationTasksEvent config_event) -> config_event.register(new AuthTask(ServerLifecycleHooks.getCurrentServer(), (ServerConfigurationPacketListenerImpl) config_event.getListener())));
 
+        NeoForge.EVENT_BUS.addListener(FAuth::onGatherPermissions);
+
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent command_event) -> command_event.getDispatcher().register(
-                Commands.literal("fauth").then(Commands.literal("code").executes(context -> {
-                    context.getSource().getServer().execute(() -> LOGGER.info("Code : {}", CodeHandler.generateCode(FAuth.CONFIG.codeExpiry())));
+                Commands.literal("fauth").then(Commands.literal("code").requires(source -> {
+                    if (source.getEntity() instanceof ServerPlayer player) {
+                        return PermissionAPI.getPermission(player, CODE);
+                    }
+                    return source.permissions().hasPermission(Permissions.COMMANDS_ADMIN);
+                }).executes(context -> {
+                    context.getSource().getServer().execute(() -> {
+                        int code = CodeHandler.generateCode(FAuth.CONFIG.codeExpiry());
+                        LOGGER.info("Code : {}", code);
+                        if (context.getSource().getPlayer() != null) {
+                            context.getSource().getPlayer().sendSystemMessage(Component.literal("Generated code: ")
+                                    .withColor(TextColor.GRAY)
+                                    .append(
+                                            Component.literal(String.valueOf(code))
+                                                    .withColor(TextColor.GREEN)
+                                    ));
+                        }
+                    });
                     return Command.SINGLE_SUCCESS;
                 }))
         ));

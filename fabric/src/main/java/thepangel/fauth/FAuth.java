@@ -6,8 +6,14 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
+import net.fabricmc.fabric.api.permission.v1.PermissionNode;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.world.entity.player.Player;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import thepangel.fauth.core.CodeHandler;
@@ -118,8 +124,18 @@ public class FAuth implements ModInitializer {
 
         ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> handler.addTask(new AuthTask(server, handler)));
 
-        CommandRegistrationCallback.EVENT.register((dispatcher, _, _) -> dispatcher.register(Commands.literal("fauth").then(Commands.literal("code").executes(context -> {
-            context.getSource().getServer().execute(() -> LOGGER.info("Code : {}", CodeHandler.generateCode(FAuth.CONFIG.codeExpiry())));
+        CommandRegistrationCallback.EVENT.register((dispatcher, _, _) -> dispatcher.register(Commands.literal("fauth").then(Commands.literal("code").requires(PermissionPredicates.require(PermissionNode.of("fauth", "code"), PermissionLevel.ADMINS)).executes(context -> {
+            context.getSource().getServer().execute(() -> {
+                int code = CodeHandler.generateCode(FAuth.CONFIG.codeExpiry());
+                LOGGER.info("Code : {}", code);
+                if (context.getSource().getPlayer() != null ) {
+                    context.getSource().getPlayer().sendSystemMessage(Component.literal("Generated code: ")
+                            .withColor(TextColor.GRAY)
+                            .append(
+                                    Component.literal(String.valueOf(code))
+                                            .withColor(TextColor.GREEN)
+                            ));                }
+            });
             return Command.SINGLE_SUCCESS;
         }))));
     }
