@@ -9,8 +9,15 @@ plugins {
 tasks.shadowJar {
     relocate("com.github.retrooper.packetevents", "thepangel.fauth.libs.packetevents")
     relocate("io.github.retrooper.packetevents", "thepangel.fauth.libs.packetevents")
-    relocate("net.kyori", "thepangel.fauth.libs.kyori")
     relocate("com.google.gson", "thepangel.fauth.libs.gson")
+
+    val minecraftVersion = project.property("minecraft_version")
+    val pluginVersion = project.property("version")
+    archiveBaseName.set("FAuth-$pluginVersion+$minecraftVersion")
+    archiveVersion.set("")
+    archiveClassifier.set("")
+
+
     minimize()
 }
 
@@ -48,3 +55,4 @@ tasks {
         minecraftVersion("26.3")
     }
 }
+

@@ -35,6 +35,7 @@ import java.security.PublicKey;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static thepangel.fauth.FAuth.LOGGER;
 import static thepangel.fauth.FAuth.floodgate;
@@ -43,6 +44,7 @@ public class Listener implements PacketListener {
     public static final AttributeKey<LoginType.ClientType> AUTH_TYPE = AttributeKey.valueOf("fauth:auth_type");
     public static final AttributeKey<String> NAME = AttributeKey.valueOf("fauth:name");
     public static final AttributeKey<Boolean> VERIFIED = AttributeKey.valueOf("fauth:verified");
+    public static ConcurrentHashMap<UUID, LoginType.ClientType> is_type = new ConcurrentHashMap<>();
 
     MinecraftServer server = MinecraftServer.getServer();
 
@@ -55,7 +57,7 @@ public class Listener implements PacketListener {
 
     public boolean isChallengeValid(final byte[] challenge, final PrivateKey privateKey, final PublicKey publicKey) {
         try {
-            byte[] encryptedChallenge = Crypt.encryptUsingKey(publicKey, challenge);
+            byte[] encryptedChallenge = Crypt.encryptUsingKey(publicKey, challenge);    
             return Arrays.equals(challenge, Crypt.decryptUsingKey(privateKey, encryptedChallenge));
         } catch (CryptException e) {
             return false;
@@ -111,7 +113,8 @@ public class Listener implements PacketListener {
                             GameProfile profile = result.profile();
                             LOGGER.info("UUID of player {} is {}", profile.name(), profile.id());
                             WrapperLoginServerLoginSuccess success_packet = new WrapperLoginServerLoginSuccess(new UserProfile(profile.id(), profile.name()));
-                            channel.attr(AUTH_TYPE).set(LoginType.ClientType.PREMIUM);
+                            is_type.put(UUIDUtil.createOfflinePlayerUUID(channel.attr(NAME).get()), channel.attr(AUTH_TYPE).get());
+                            fauth$logType(new UserProfile(profile.id(), profile.name()), channel.attr(AUTH_TYPE).get());
                             event.getUser().sendPacket(success_packet);
                         }
                     } catch (AuthenticationUnavailableException e) {
@@ -123,6 +126,8 @@ public class Listener implements PacketListener {
             } else if (channel.attr(AUTH_TYPE).get() == LoginType.ClientType.OFFLINE) {
 
                 WrapperLoginServerLoginSuccess success_packet = new WrapperLoginServerLoginSuccess(new UserProfile(UUIDUtil.createOfflinePlayerUUID(channel.attr(NAME).get()), channel.attr(NAME).get()));
+                is_type.put(UUIDUtil.createOfflinePlayerUUID(channel.attr(NAME).get()), channel.attr(AUTH_TYPE).get());
+                fauth$logType(new UserProfile(UUIDUtil.createOfflinePlayerUUID(channel.attr(NAME).get()), channel.attr(NAME).get()), channel.attr(AUTH_TYPE).get());
                 event.getUser().sendPacket(success_packet);
             }
 
@@ -153,13 +158,12 @@ public class Listener implements PacketListener {
                 channel.attr(VERIFIED).set(true);
                 return;
             }
-
             if (Bukkit.getPluginManager().isPluginEnabled("floodgate")) {
                 if (floodgate.isFloodgatePlayer(uuid)) {
                     channel.attr(AUTH_TYPE).set(LoginType.ClientType.BEDROCK);
                 }
-                fauth$logType(profile, channel.attr(AUTH_TYPE).get());
             }
+            fauth$logType(profile, channel.attr(AUTH_TYPE).get());
         }
     }
 }
