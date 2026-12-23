@@ -74,7 +74,7 @@ public abstract class HandleClick {
                 this.send(AuthDialogs.logInPacket(server, "Password too long"));
                 return true;
             } else if (password.contains(" ")) {
-                this.send(AuthDialogs.signUpPacket(server, "Password can't have spaces", null, null));
+                this.send(AuthDialogs.logInPacket(server, "Password can't have spaces"));
                 return true;
             }
         } else if (password.isEmpty()) {
