@@ -172,8 +172,11 @@ public abstract class HandleClick {
                     }
                 }
                 if (code.isBlank()) {
-                    this.send(AuthDialogs.signUpPacket(server, "Code can't be empty", null, password));
-                    return;
+                    if (type != LoginType.ClientType.OFFLINE) {
+                        this.send(AuthDialogs.signUpOnlinePacket(server, "Code can't be empty"));
+                    } else {
+                        this.send(AuthDialogs.signUpPacket(server, "Code can't be empty", null, password));
+                    }                    return;
                 }
                 try {
                     int _ = Integer.parseUnsignedInt(code);
