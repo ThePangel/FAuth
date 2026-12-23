@@ -277,7 +277,7 @@ public abstract class HandleClick {
 
                             listener.finishCurrentTask(AuthTask.TYPE);
                         } else {
-                            listener.disconnect(Component.literal("Invalid Password."));
+                            this.send(AuthDialogs.logInPacket(server, "Invalid Password, please try again"));
                         }
                     }, this.server).exceptionally(_ -> {
                         this.server.execute(() -> listener.disconnect(Component.literal("Log-In failed.")));
