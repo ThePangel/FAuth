@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import thepangel.fauth.FAuth;
 import thepangel.fauth.core.LoginType;
 
 import java.util.Objects;
@@ -44,7 +45,7 @@ public class ClientTypeMixin {
     private void fauth$createUser(ServerboundKeyPacket packet, CallbackInfo ci) {
         if (LoginType.isCracked(fauth$type)) {
             String name = Objects.requireNonNull(this.requestedUsername, "Player name not initialized");
-            ((clientVerificationAccessor) this).fauth$startClientVerification(UUIDUtil.createOfflineProfile("*" + name));
+            ((clientVerificationAccessor) this).fauth$startClientVerification(UUIDUtil.createOfflineProfile(FAuth.PREFIX + name));
 
             ci.cancel();
         }

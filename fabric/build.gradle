@@ -46,6 +46,8 @@ dependencies {
 
     include 'org.xerial:sqlite-jdbc:3.55.0.0'
     include 'de.mkammerer:argon2-jvm:2.12'
+    include 'de.mkammerer:argon2-jvm-nolibs:2.12'
+    include 'net.java.dev.jna:jna:5.19.1'
     include 'net.dv8tion:JDA:6.7.0'
 
     compileOnly('org.geysermc.floodgate:api:2.2.5-SNAPSHOT')

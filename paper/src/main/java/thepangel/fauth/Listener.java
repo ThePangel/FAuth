@@ -76,8 +76,8 @@ public class Listener implements PacketListener {
             packet.getPlayerUUID().ifPresent(uuid -> {
                 channel.attr(AUTH_TYPE).set(LoginType.checkUUID(uuid));
                 if (channel.attr(AUTH_TYPE).get().equals(LoginType.ClientType.OFFLINE)) {
-                    channel.attr(NAME).set("*" + packet.getUsername());
-                    packet.setUsername("*" + packet.getUsername());
+                    channel.attr(NAME).set(FAuth.PREFIX + packet.getUsername());
+                    packet.setUsername(FAuth.PREFIX + packet.getUsername());
                     event.markForReEncode(true);
                 } else {
                     channel.attr(NAME).set(packet.getUsername());

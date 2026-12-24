@@ -58,7 +58,7 @@ public class FAuth implements ModInitializer {
 
     public record timeOutValue(Integer tries, Long expiresAt) {
     }
-
+    public static String PREFIX;
     public static int MAX_ENTRIES;
     public static final ConcurrentHashMap<timeOutKey, timeOutValue> CODE_TRIES = new ConcurrentHashMap<>();
     public static final ConcurrentHashMap<timeOutKey, timeOutValue> PASS_TRIES = new ConcurrentHashMap<>();
@@ -83,6 +83,7 @@ public class FAuth implements ModInitializer {
 
         CONFIG = ConfigHandler.getConfig(FabricLoader.getInstance().getConfigDir().resolve("fauth"));
         MAX_ENTRIES = CONFIG.timeout_max_tries();
+        PREFIX = CONFIG.prefix();
         LOGGER.info("FAuth: Code expiration time is {} minutes", CONFIG.codeExpiry());
         LOGGER.info("FAuth: Auth tries are {}", CONFIG.tries());
         LOGGER.info("FAuth: Auth timeout is {} minutes", CONFIG.timeout_minutes());

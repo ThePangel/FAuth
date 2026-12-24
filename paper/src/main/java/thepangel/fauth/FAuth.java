@@ -35,6 +35,7 @@ public class FAuth extends JavaPlugin implements Listener {
     public static final ConcurrentHashMap<timeOutKey, timeOutValue> PASS_TRIES = new ConcurrentHashMap<>();
     public static FloodgateApi floodgate;
     public static int MAX_ENTRIES;
+    public static String PREFIX;
     public static ConfigHandler CONFIG;
     private int tick_count;
 
@@ -104,6 +105,7 @@ public class FAuth extends JavaPlugin implements Listener {
 
             CONFIG = ConfigHandler.getConfig(getDataPath());
             MAX_ENTRIES = CONFIG.timeout_max_tries();
+            PREFIX = CONFIG.prefix();
             LOGGER.info("FAuth: Code expiration time is {} minutes", CONFIG.codeExpiry());
             LOGGER.info("FAuth: Auth tries are {}", CONFIG.tries());
             LOGGER.info("FAuth: Auth timeout is {} minutes", CONFIG.timeout_minutes());
