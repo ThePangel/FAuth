@@ -1,15 +1,14 @@
 plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
     id 'maven-publish'
+    id 'com.gradleup.shadow' version '9.6.1'
+}
+
+configurations {
+    bundle
 }
 
 repositories {
-    // Add repositories to retrieve artifacts from in here.
-    // You should only use this when depending on other mods because
-    // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
-    // See https://docs.gradle.org/current/userguide/declaring_repositories.html
-    // for more information about repositories.
-
     maven {
         url = uri("https://repo.opencollab.dev/main/")
     }
@@ -27,31 +26,46 @@ loom {
         }
     }
 }
+
 dependencies {
-    // To change the versions see the gradle.properties file
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-
-    // Fabric API. This is technically optional, but you probably want it anyway.
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-    implementation(project(":core"))
+    implementation project(":core")
+    bundle project(":core")
 
-    include(project(":core"))
-
-
-    implementation 'org.xerial:sqlite-jdbc:3.55.0.0'
-    implementation 'de.mkammerer:argon2-jvm:2.12'
-    implementation 'net.dv8tion:JDA:6.7.0'
-
-    include 'org.xerial:sqlite-jdbc:3.55.0.0'
-    include 'de.mkammerer:argon2-jvm:2.12'
-    include 'de.mkammerer:argon2-jvm-nolibs:2.12'
-    include 'net.java.dev.jna:jna:5.19.1'
-    include 'net.dv8tion:JDA:6.7.0'
-
-    compileOnly('org.geysermc.floodgate:api:2.2.5-SNAPSHOT')
+    compileOnly 'org.geysermc.floodgate:api:2.2.5-SNAPSHOT'
 }
+
+tasks.named('shadowJar') {
+    configurations = [project.configurations.bundle]
+    archiveBaseName = "FAuth-${project.version}+${project.minecraft_version}"
+    archiveVersion = ""
+    archiveClassifier = ""
+
+    from("LICENSE") {
+        rename { "${it}_${project.name}" }
+    }
+
+    filesMatching('META-INF/services/**') {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+    mergeServiceFiles()
+
+    dependencies {
+        exclude(dependency('org.slf4j:.*'))
+        exclude(dependency('com.google.code.gson:.*'))
+    }
+}
+
+tasks.named('jar') {
+    archiveBaseName = "FAuth-${project.version}+${project.minecraft_version}"
+    archiveVersion = ""
+    archiveClassifier = "slim"
+}
+
+tasks.named('assemble') { dependsOn 'shadowJar' }
 
 processResources {
     def version = project.version
@@ -67,38 +81,17 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 java {
-    // Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-    // if it is present.
-    // If you remove this line, sources will not be generated.
     withSourcesJar()
-
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25
 }
 
-jar {
-    def projectName = project.name
-    inputs.property "projectName", projectName
-    archiveBaseName = "FAuth-${project.version}+${project.minecraft_version}"
-    archiveVersion = ""
-    from("LICENSE") {
-        rename { "${it}_$projectName" }
-    }
-}
-
-// configure the maven publication
 publishing {
     publications {
         create("mavenJava", MavenPublication) {
             from components.java
         }
     }
-
-    // See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
     repositories {
-        // Add repositories to publish to here.
-        // Notice: This block does NOT have the same function as the block in the top level.
-        // The repositories here will be used for publishing your artifact, not for
-        // retrieving dependencies.
     }
 }
