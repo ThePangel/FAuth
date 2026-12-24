@@ -90,8 +90,10 @@ public class FAuth extends JavaPlugin implements Listener {
             PacketEvents.getAPI().load();
 
             EventManager events = PacketEvents.getAPI().getEventManager();
+            if (Bukkit.getPluginManager().isPluginEnabled("floodgate")) {
+                floodgate = FloodgateApi.getInstance();
+            }
 
-            floodgate = FloodgateApi.getInstance();
 
             LOGGER.info("Starting FAuth...");
 

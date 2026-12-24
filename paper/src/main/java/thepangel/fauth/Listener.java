@@ -57,7 +57,7 @@ public class Listener implements PacketListener {
 
     public boolean isChallengeValid(final byte[] challenge, final PrivateKey privateKey, final PublicKey publicKey) {
         try {
-            byte[] encryptedChallenge = Crypt.encryptUsingKey(publicKey, challenge);    
+            byte[] encryptedChallenge = Crypt.encryptUsingKey(publicKey, challenge);
             return Arrays.equals(challenge, Crypt.decryptUsingKey(privateKey, encryptedChallenge));
         } catch (CryptException e) {
             return false;
@@ -143,8 +143,14 @@ public class Listener implements PacketListener {
             WrapperLoginServerLoginSuccess packet = new WrapperLoginServerLoginSuccess(event);
             UserProfile profile = packet.getUserProfile();
             UUID uuid = profile.getUUID();
-
-            if (!channel.attr(VERIFIED).get() && !floodgate.isFloodgatePlayer(uuid)) {
+            if (Bukkit.getPluginManager().isPluginEnabled("floodgate")) {
+                if (floodgate.isFloodgatePlayer(uuid)) {
+                    channel.attr(AUTH_TYPE).set(LoginType.ClientType.BEDROCK);
+                    fauth$logType(profile, channel.attr(AUTH_TYPE).get());
+                    return;
+                }
+            }
+            if (!channel.attr(VERIFIED).get()) {
                 event.setCancelled(true);
                 challenge = Ints.toByteArray(RandomSource.create().nextInt());
                 if (channel.attr(AUTH_TYPE).get() == LoginType.ClientType.PREMIUM) {
@@ -156,14 +162,7 @@ public class Listener implements PacketListener {
                 }
 
                 channel.attr(VERIFIED).set(true);
-                return;
             }
-            if (Bukkit.getPluginManager().isPluginEnabled("floodgate")) {
-                if (floodgate.isFloodgatePlayer(uuid)) {
-                    channel.attr(AUTH_TYPE).set(LoginType.ClientType.BEDROCK);
-                }
-            }
-            fauth$logType(profile, channel.attr(AUTH_TYPE).get());
         }
     }
 }
