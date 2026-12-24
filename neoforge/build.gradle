@@ -110,6 +110,7 @@ dependencies {
         exclude group: 'org.slf4j'
     }
     jarJar(implementation('de.mkammerer:argon2-jvm:2.12'))
+    jarJar(implementation('de.mkammerer:argon2-jvm-nolibs:2.12'))
 
     jarJar(implementation('net.dv8tion:JDA:6.7.0')) {
         exclude group: 'org.slf4j'
