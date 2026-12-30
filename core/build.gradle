@@ -1,5 +1,6 @@
 plugins {
     id 'java-library'
+    id 'com.gradleup.shadow' version '9.6.1'
 }
 
 java {
@@ -13,12 +14,26 @@ repositories {
 }
 
 dependencies {
-    testImplementation platform('org.junit:junit-bom:6.0.0')
-    testImplementation 'org.junit.jupiter:junit-jupiter'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     implementation 'org.xerial:sqlite-jdbc:3.55.0.0'
     implementation 'de.mkammerer:argon2-jvm:2.12'
     implementation 'net.dv8tion:JDA:6.7.0'
+}
+
+shadowJar {
+    archiveClassifier.set('')
+
+    mergeServiceFiles()
+
+    relocate 'net.dv8tion.jda', 'thepangel.fauth.shadow.jda'
+    relocate 'okhttp3', 'thepangel.fauth.shadow.okhttp3'
+    relocate 'okio', 'thepangel.fauth.shadow.okio'
+    relocate 'kotlin', 'thepangel.fauth.shadow.kotlin'
+    relocate 'com.neovisionaries.ws', 'thepangel.fauth.shadow.ws'
+    relocate 'org.apache.commons.collections4', 'thepangel.fauth.shadow.collections4'
+    relocate 'club.minnced.opus', 'thepangel.fauth.shadow.opus'
+
+    exclude 'META-INF/versions/*/module-info.class'
+    exclude 'module-info.class'
 }
 
 test {

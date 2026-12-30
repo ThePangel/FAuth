@@ -83,7 +83,6 @@ public final class AuthTask implements ConfigurationTask {
                 }
             }
 
-
             if ((LoginType.checkUUID(id) == LoginType.ClientType.PREMIUM)) {
                 connection.accept(AuthDialogs.signUpOnlinePacket(server, null));
             } else {

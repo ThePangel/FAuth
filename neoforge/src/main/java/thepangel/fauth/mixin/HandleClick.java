@@ -142,6 +142,7 @@ public abstract class HandleClick {
 
                 LoginType.ClientType type;
 
+
                 if (ModList.get().isLoaded("floodgate")) {
                     FloodgateApi floodgate = FloodgateApi.getInstance();
 

@@ -75,6 +75,7 @@ public final class AuthTask implements ConfigurationTask {
         }
 
         if (userData == null) {
+
             if (ModList.get().isLoaded("floodgate")) {
                 FloodgateApi api = FloodgateApi.getInstance();
                 if (api.isFloodgatePlayer(id)) {
@@ -82,6 +83,7 @@ public final class AuthTask implements ConfigurationTask {
                     return;
                 }
             }
+
             if ((LoginType.checkUUID(id) == LoginType.ClientType.PREMIUM)) {
                 connection.accept(AuthDialogs.signUpOnlinePacket(server, null));
             } else {

@@ -130,7 +130,6 @@ public class HandleClick implements Listener {
 
                 if (Bukkit.getPluginManager().isPluginEnabled("floodgate")) {
                     FloodgateApi floodgate = FloodgateApi.getInstance();
-
                     if (floodgate.isFloodgatePlayer(id)) {
                         type = LoginType.ClientType.BEDROCK;
                     } else {
@@ -139,8 +138,6 @@ public class HandleClick implements Listener {
                 } else {
                     type = thepangel.fauth.Listener.is_type.get(UUIDUtil.createOfflinePlayerUUID(name));
                 }
-
-
                 if (type == LoginType.ClientType.OFFLINE) {
                     if (fauth$validatePassword(password, code)) {
                         PASS_TRIES.compute(tOKey, (_, current) -> {

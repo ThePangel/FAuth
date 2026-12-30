@@ -32,10 +32,11 @@ repositories {
 }
 
 dependencies {
-    paperweight.paperDevBundle("26.3.build.+")
+    paperweight.paperDevBundle("26.4.1.build.+")
     implementation(project(":core"))
-    implementation("com.github.retrooper:packetevents-spigot:2.15.1")
+    implementation("com.github.retrooper:packetevents-spigot:2.15.2-SNAPSHOT")
     implementation("com.google.code.gson:gson:2.11.0")
+
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
 }
 
@@ -52,7 +53,7 @@ idea {
 
 tasks {
     runServer {
-        minecraftVersion("26.3")
+        minecraftVersion("26.4.1")
     }
 }
 

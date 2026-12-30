@@ -14,7 +14,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.geysermc.floodgate.api.FloodgateApi;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import thepangel.fauth.core.CodeHandler;
@@ -33,7 +32,8 @@ public class FAuth extends JavaPlugin implements Listener {
     public static final Logger LOGGER = LoggerFactory.getLogger("FAuth");
     public static final ConcurrentHashMap<timeOutKey, timeOutValue> CODE_TRIES = new ConcurrentHashMap<>();
     public static final ConcurrentHashMap<timeOutKey, timeOutValue> PASS_TRIES = new ConcurrentHashMap<>();
-    public static FloodgateApi floodgate;
+
+    public static String PREFIX;
     public static int MAX_ENTRIES;
     public static ConfigHandler CONFIG;
     private int tick_count;
@@ -90,7 +90,6 @@ public class FAuth extends JavaPlugin implements Listener {
 
             EventManager events = PacketEvents.getAPI().getEventManager();
 
-            floodgate = FloodgateApi.getInstance();
 
             LOGGER.info("Starting FAuth...");
 
@@ -104,6 +103,7 @@ public class FAuth extends JavaPlugin implements Listener {
 
             CONFIG = ConfigHandler.getConfig(getDataPath());
             MAX_ENTRIES = CONFIG.timeout_max_tries();
+            PREFIX = CONFIG.prefix();
             LOGGER.info("FAuth: Code expiration time is {} minutes", CONFIG.codeExpiry());
             LOGGER.info("FAuth: Auth tries are {}", CONFIG.tries());
             LOGGER.info("FAuth: Auth timeout is {} minutes", CONFIG.timeout_minutes());
