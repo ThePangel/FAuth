@@ -24,6 +24,7 @@ import net.minecraft.util.Crypt;
 import net.minecraft.util.CryptException;
 import net.minecraft.util.RandomSource;
 import org.bukkit.Bukkit;
+import org.geysermc.floodgate.api.FloodgateApi;
 import thepangel.fauth.core.LoginType;
 
 import javax.crypto.SecretKey;
@@ -31,37 +32,30 @@ import java.math.BigInteger;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.security.PrivateKey;
-import java.security.PublicKey;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static thepangel.fauth.FAuth.LOGGER;
-import static thepangel.fauth.FAuth.floodgate;
 
 public class Listener implements PacketListener {
     public static final AttributeKey<LoginType.ClientType> AUTH_TYPE = AttributeKey.valueOf("fauth:auth_type");
     public static final AttributeKey<String> NAME = AttributeKey.valueOf("fauth:name");
     public static final AttributeKey<Boolean> VERIFIED = AttributeKey.valueOf("fauth:verified");
+    public static final AttributeKey<byte[]> CHALLENGE = AttributeKey.valueOf("fauth:challenge");
+    public static final AttributeKey<WrapperLoginServerLoginSuccess> INITIAL_SUCCESS = AttributeKey.valueOf("fauth:initial_success");
     public static ConcurrentHashMap<UUID, LoginType.ClientType> is_type = new ConcurrentHashMap<>();
 
     MinecraftServer server = MinecraftServer.getServer();
-
-    private byte[] challenge;
 
     private void fauth$logType(UserProfile profile, LoginType.ClientType type) {
         LOGGER.info("FAuth: Type is {}", type);
         LOGGER.info("UUID is {}", profile.getUUID());
     }
 
-    public boolean isChallengeValid(final byte[] challenge, final PrivateKey privateKey, final PublicKey publicKey) {
-        try {
-            byte[] encryptedChallenge = Crypt.encryptUsingKey(publicKey, challenge);
-            return Arrays.equals(challenge, Crypt.decryptUsingKey(privateKey, encryptedChallenge));
-        } catch (CryptException e) {
-            return false;
-        }
+    public boolean isChallengeValid(final byte[] challenge_local, final byte[] packet_challenge) {
+        return Arrays.equals(packet_challenge, challenge_local);
     }
 
     @Override
@@ -93,7 +87,12 @@ public class Listener implements PacketListener {
             final String digest;
             try {
                 PrivateKey serverPrivateKey = this.server.getKeyPair().getPrivate();
-                if (!this.isChallengeValid(this.challenge, serverPrivateKey, this.server.getKeyPair().getPublic())) {
+                byte[] packet_challenge = Crypt.decryptUsingKey(
+                        serverPrivateKey,
+                        packet.getEncryptedVerifyToken()
+                                .orElseThrow(() -> new IllegalStateException("Missing verify token"))
+                );
+                if (!this.isChallengeValid(channel.attr(CHALLENGE).get(), packet_challenge)) {
                     throw new IllegalStateException("Protocol error");
                 }
                 SecretKey secretKey = packet.getSecretKey(serverPrivateKey);
@@ -112,11 +111,9 @@ public class Listener implements PacketListener {
                         if (result != null) {
                             GameProfile profile = result.profile();
                             LOGGER.info("UUID of player {} is {}", profile.name(), profile.id());
-                            WrapperLoginServerLoginSuccess success_packet = new WrapperLoginServerLoginSuccess(new UserProfile(profile.id(), profile.name()));
                             is_type.put(UUIDUtil.createOfflinePlayerUUID(channel.attr(NAME).get()), channel.attr(AUTH_TYPE).get());
                             fauth$logType(new UserProfile(profile.id(), profile.name()), channel.attr(AUTH_TYPE).get());
-                            event.getUser().sendPacket(success_packet);
-                        }
+                            event.getUser().sendPacket(channel.attr(INITIAL_SUCCESS).get());                        }
                     } catch (AuthenticationUnavailableException e) {
                         WrapperLoginServerDisconnect disconnect_packet = new WrapperLoginServerDisconnect(Component.translatable("Failed Mojang Verification"));
                         event.getUser().sendPacket(disconnect_packet);
@@ -124,11 +121,9 @@ public class Listener implements PacketListener {
                     }
                 }
             } else if (channel.attr(AUTH_TYPE).get() == LoginType.ClientType.OFFLINE) {
-
-                WrapperLoginServerLoginSuccess success_packet = new WrapperLoginServerLoginSuccess(new UserProfile(UUIDUtil.createOfflinePlayerUUID(channel.attr(NAME).get()), channel.attr(NAME).get()));
                 is_type.put(UUIDUtil.createOfflinePlayerUUID(channel.attr(NAME).get()), channel.attr(AUTH_TYPE).get());
                 fauth$logType(new UserProfile(UUIDUtil.createOfflinePlayerUUID(channel.attr(NAME).get()), channel.attr(NAME).get()), channel.attr(AUTH_TYPE).get());
-                event.getUser().sendPacket(success_packet);
+                event.getUser().sendPacket(channel.attr(INITIAL_SUCCESS).get());
             }
 
 
@@ -141,9 +136,11 @@ public class Listener implements PacketListener {
 
         if (event.getPacketType() == PacketType.Login.Server.LOGIN_SUCCESS) {
             WrapperLoginServerLoginSuccess packet = new WrapperLoginServerLoginSuccess(event);
+            channel.attr(INITIAL_SUCCESS).set(packet);
             UserProfile profile = packet.getUserProfile();
             UUID uuid = profile.getUUID();
             if (Bukkit.getPluginManager().isPluginEnabled("floodgate")) {
+                FloodgateApi floodgate = FloodgateApi.getInstance();
                 if (floodgate.isFloodgatePlayer(uuid)) {
                     channel.attr(AUTH_TYPE).set(LoginType.ClientType.BEDROCK);
                     fauth$logType(profile, channel.attr(AUTH_TYPE).get());
@@ -152,12 +149,12 @@ public class Listener implements PacketListener {
             }
             if (!channel.attr(VERIFIED).get()) {
                 event.setCancelled(true);
-                challenge = Ints.toByteArray(RandomSource.create().nextInt());
+                channel.attr(CHALLENGE).set(Ints.toByteArray(RandomSource.create().nextInt()));
                 if (channel.attr(AUTH_TYPE).get() == LoginType.ClientType.PREMIUM) {
-                    WrapperLoginServerEncryptionRequest encryption_packet = new WrapperLoginServerEncryptionRequest("", server.getKeyPair().getPublic().getEncoded(), this.challenge, true);
+                    WrapperLoginServerEncryptionRequest encryption_packet = new WrapperLoginServerEncryptionRequest("", server.getKeyPair().getPublic().getEncoded(), channel.attr(CHALLENGE).get(), true);
                     event.getUser().sendPacket(encryption_packet);
                 } else if (channel.attr(AUTH_TYPE).get() == LoginType.ClientType.OFFLINE) {
-                    WrapperLoginServerEncryptionRequest encryption_packet = new WrapperLoginServerEncryptionRequest("", server.getKeyPair().getPublic().getEncoded(), this.challenge, false);
+                    WrapperLoginServerEncryptionRequest encryption_packet = new WrapperLoginServerEncryptionRequest("", server.getKeyPair().getPublic().getEncoded(), channel.attr(CHALLENGE).get(), false);
                     event.getUser().sendPacket(encryption_packet);
                 }
 

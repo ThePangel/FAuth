@@ -9,6 +9,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.checkerframework.common.aliasing.qual.Unique;
+import org.geysermc.floodgate.api.FloodgateApi;
 import thepangel.fauth.core.DatabaseHandler;
 import thepangel.fauth.core.LoginType;
 
@@ -86,6 +87,7 @@ public class AuthTask implements Listener {
 
         if (userData == null) {
             if (Bukkit.getPluginManager().isPluginEnabled("floodgate")) {
+                FloodgateApi floodgate = FloodgateApi.getInstance();
                 if (floodgate.isFloodgatePlayer(id)) {
                     audience.showDialog(AuthDialogs.signUpOnline(null));
                 }

@@ -14,7 +14,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.geysermc.floodgate.api.FloodgateApi;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import thepangel.fauth.core.CodeHandler;
@@ -33,7 +32,6 @@ public class FAuth extends JavaPlugin implements Listener {
     public static final Logger LOGGER = LoggerFactory.getLogger("FAuth");
     public static final ConcurrentHashMap<timeOutKey, timeOutValue> CODE_TRIES = new ConcurrentHashMap<>();
     public static final ConcurrentHashMap<timeOutKey, timeOutValue> PASS_TRIES = new ConcurrentHashMap<>();
-    public static FloodgateApi floodgate;
     public static int MAX_ENTRIES;
     public static String PREFIX;
     public static ConfigHandler CONFIG;
@@ -90,10 +88,6 @@ public class FAuth extends JavaPlugin implements Listener {
             PacketEvents.getAPI().load();
 
             EventManager events = PacketEvents.getAPI().getEventManager();
-            if (Bukkit.getPluginManager().isPluginEnabled("floodgate")) {
-                floodgate = FloodgateApi.getInstance();
-            }
-
 
             LOGGER.info("Starting FAuth...");
 
